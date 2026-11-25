@@ -325,6 +325,43 @@ Under the hood, `@sapas.param` supports standard Python `argparse` options:
 | **`choices`** | `list` | Restricts valid inputs to a predefined list | `choices=["on", "off", "cycle"]` |
 | **`help`** | `str` | Description text for documentation and debugging | `help="Upper threshold limit"` |
 
+### Dynamic `criteria_file` Selection (Template Interpolation & `sapas_config()`)
+
+Because Python evaluates a class body at module import time, `sapas.args` is not yet available directly inside class attributes. To dynamically switch `criteria_file` or log filenames based on parameters, Sapas provides two standard approaches:
+
+#### Approach 1: String Template Interpolation `{param}` (For Predictable Naming)
+Wrap the `@sapas.param` argument name in curly braces inside any of the 5 file/folder attributes (note: **do not** prefix with `f`):
+```python
+@sapas.param("--station_type", type=str, default="SMT", help="Station profile")
+class CheckComPort(sapas.TestItem):
+    measure_file  = "check_com_{station_type}.txt"
+    result_file   = "check_com_{station_type}_result.csv"
+    criteria_file = "check_com_{station_type}_criteria.csv"
+    logs_folder   = "CHECK_COM_{station_type}"
+    logs_name     = "check_com_{station_type}.log"
+```
+
+#### Approach 2: Override `def sapas_config(self):` (For `if / elif` Logic)
+`sapas_config(self)` runs automatically after `sapas.args` and `self.sapas_tag` are ready, and **before** output directories, loggers, and `ResultManager` are initialized:
+```python
+@sapas.param("--station_type", type=str, default="SMT", help="Station profile")
+class CheckComPort(sapas.TestItem):
+    measure_file  = "check_com.txt"
+    result_file   = "check_com_result.csv"
+    criteria_file = None  # Can be omitted or defaulted, then set in sapas_config()
+    logs_folder   = "CHECK_COM"
+    logs_name     = "check_com.log"
+
+    def sapas_config(self):
+        if sapas.args.station_type == "FA":
+            self.criteria_file = "check_com_fa_criteria.csv"
+        else:
+            self.criteria_file = "check_com_default_criteria.csv"
+```
+
+> [!NOTE]
+> When defining `@sapas.param`, avoid Sapas CLI reserved flags (`--tui`, `--project`, `--station`, `--test_flow`, `--serialNumber`, `--timeStamp`) so they are not intercepted by the outer CLI when running standalone `sapas script.py` commands.
+
 ---
 
 ## 11. Standard Script Template

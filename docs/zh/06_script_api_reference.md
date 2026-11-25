@@ -325,6 +325,43 @@ verify my_custom_test.py --mode fast
 | **`choices`** | `list` | 限制輸入的合法選項，超出範圍會自動拋出錯誤 | `choices=["on", "off", "cycle"]` |
 | **`help`** | `str` | 參數用途說明文字（供除錯與文件化） | `help="測試上限門檻值"` |
 
+### 依參數動態切換 `criteria_file`（模板插值與 `sapas_config()`）
+
+由於 Python 的 Class Body 會在載入檔案時就執行完畢，無法直接在 Class Body 存取 `sapas.args`。若需要依參數切換不同的 `criteria_file` 或日誌路徑，Sapas 提供兩種標準做法：
+
+#### 做法 1：字串模板插值 `{參數名}`（檔名有固定規律時）
+直接將 `@sapas.param` 的參數名稱用大括號包在檔名屬性中（注意：**前面不加 `f`**）：
+```python
+@sapas.param("--station_type", type=str, default="SMT", help="測站類型")
+class CheckComPort(sapas.TestItem):
+    measure_file  = "check_com_{station_type}.txt"
+    result_file   = "check_com_{station_type}_result.csv"
+    criteria_file = "check_com_{station_type}_criteria.csv"
+    logs_folder   = "CHECK_COM_{station_type}"
+    logs_name     = "check_com_{station_type}.log"
+```
+
+#### 做法 2：覆寫 `def sapas_config(self):`（需要 `if / elif` 條件判斷時）
+`sapas_config(self)` 會在 `sapas.args` 與 `self.sapas_tag` 就緒後、建立資料夾與讀取 Criteria **之前** 自動執行：
+```python
+@sapas.param("--station_type", type=str, default="SMT", help="測站類型")
+class CheckComPort(sapas.TestItem):
+    measure_file  = "check_com.txt"
+    result_file   = "check_com_result.csv"
+    criteria_file = None  # 可留空或設預設值，交由 sapas_config() 決定
+    logs_folder   = "CHECK_COM"
+    logs_name     = "check_com.log"
+
+    def sapas_config(self):
+        if sapas.args.station_type == "FA":
+            self.criteria_file = "check_com_fa_criteria.csv"
+        else:
+            self.criteria_file = "check_com_default_criteria.csv"
+```
+
+> [!NOTE]
+> 定義 `@sapas.param` 時，請避開 Sapas CLI 的保留參數名稱（`--tui`、`--project`、`--station`、`--test_flow`、`--serialNumber`、`--timeStamp`），以免在終端機單跑 `sapas script.py` 時被外層 CLI 優先攔截。
+
 ---
 
 ## 11. 標準腳本模板

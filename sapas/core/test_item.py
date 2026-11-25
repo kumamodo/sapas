@@ -70,8 +70,18 @@ class TestItem(BaseItem, ABC):
         self.logs_folder = logs_folder or getattr(self, "logs_folder", None)
         self.logs_name = logs_name or getattr(self, "logs_name", None)
 
+        # Retrieve the current tag from context and invoke optional subclass configuration hook
+        self.sapas_tag = ctx.get("CURRENT_SAPAS_TAG")
+        prev_active_item = ctx.get("ACTIVE_ITEM")
+        ctx.set("ACTIVE_ITEM", self)
+        try:
+            self.sapas_config()
+        finally:
+            ctx.set("ACTIVE_ITEM", prev_active_item)
+
         # Resilience Defense: Automatically handle accidental trailing commas (tuple conversion).
-        for attr in ["measure_file", "result_file", "criteria_file", "logs_folder", "logs_name"]:
+        attr_names = ["measure_file", "result_file", "criteria_file", "logs_folder", "logs_name"]
+        for attr in attr_names:
             val = getattr(self, attr)
             if isinstance(val, tuple):
                 if len(val) > 0:
@@ -107,19 +117,17 @@ class TestItem(BaseItem, ABC):
                 f"--------------------------------------------------"
             )
 
-        # Retrieve the current tag from context
-        self.sapas_tag = ctx.get("CURRENT_SAPAS_TAG")
-
-        # Format item attributes if sapas_tag is provided and they contain placeholder '{}'
-        if self.sapas_tag:
-            if '{}' in self.logs_folder:
-                self.logs_folder = self.logs_folder.format(self.sapas_tag)
-            if '{}' in self.logs_name:
-                self.logs_name = self.logs_name.format(self.sapas_tag)
-            if '{}' in self.result_file:
-                self.result_file = self.result_file.format(self.sapas_tag)
-            if '{}' in self.measure_file:
-                self.measure_file = self.measure_file.format(self.sapas_tag)
+        # Format item attributes using sapas_tag ('{}') and parsed CLI/flow args ('{param}')
+        args_dict = vars(args) if args is not None else {}
+        for attr in attr_names:
+            val = str(getattr(self, attr))
+            if self.sapas_tag and '{}' in val:
+                val = val.replace('{}', str(self.sapas_tag))
+            for k, v in args_dict.items():
+                token = f"{{{k}}}"
+                if token in val and v is not None:
+                    val = val.replace(token, str(v))
+            setattr(self, attr, val)
 
         # Initialize Workspace and Output Directories.
         workspace_root = ctx.get('WORKSPACE_ROOT')
@@ -201,6 +209,16 @@ class TestItem(BaseItem, ABC):
     @measure.setter
     def measure(self, value):
         self._measure_proxy = value
+
+    def sapas_config(self) -> None:
+        """
+        [Optional] Lifecycle hook invoked after `self.args` and `self.sapas_tag` are ready,
+        and before output directories, loggers, and ResultManager are initialized.
+
+        Override this method to dynamically select `criteria_file`, `measure_file`,
+        `result_file`, `logs_folder`, or `logs_name` based on CLI/flow parameters.
+        """
+        pass
 
     @abstractmethod
     def run_test(self) -> None:

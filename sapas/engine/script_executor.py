@@ -139,7 +139,7 @@ class ScriptExecutor:
             item_cls = cls_list[0]
             # Only ActionItem and TestItem parse script arguments.
             if issubclass(item_cls, (ActionItem, TestItem)):
-                parser = ThrowingArgumentParser(add_help=False)
+                parser = ThrowingArgumentParser(add_help=False, allow_abbrev=False)
 
                 # Process Decorator-based parameters (@sapas.param)
                 if hasattr(item_cls, '_custom_args'):
