@@ -342,7 +342,7 @@ class CheckComPort(sapas.TestItem):
 ```
 
 #### 做法 2：覆寫 `def sapas_config(self):`（需要 `if / elif` 條件判斷時）
-`sapas_config(self)` 會在 `sapas.args` 與 `self.sapas_tag` 就緒後、建立資料夾與讀取 Criteria **之前** 自動執行：
+`sapas_config(self)` 會在 `sapas.args` 與 `sapas.tag`（亦支援 `self.sapas_tag`）就緒後、建立資料夾與讀取 Criteria **之前** 自動執行：
 ```python
 @sapas.param("--station_type", type=str, default="SMT", help="測站類型")
 class CheckComPort(sapas.TestItem):

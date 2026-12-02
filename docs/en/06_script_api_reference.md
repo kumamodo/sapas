@@ -342,7 +342,7 @@ class CheckComPort(sapas.TestItem):
 ```
 
 #### Approach 2: Override `def sapas_config(self):` (For `if / elif` Logic)
-`sapas_config(self)` runs automatically after `sapas.args` and `self.sapas_tag` are ready, and **before** output directories, loggers, and `ResultManager` are initialized:
+`sapas_config(self)` runs automatically after `sapas.args` and `sapas.tag` (as well as `self.sapas_tag`) are ready, and **before** output directories, loggers, and `ResultManager` are initialized:
 ```python
 @sapas.param("--station_type", type=str, default="SMT", help="Station profile")
 class CheckComPort(sapas.TestItem):

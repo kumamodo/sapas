@@ -87,6 +87,11 @@ def __getattr__(name):
         if active_item is None:
             raise RuntimeError("No active script running in execution context. Cannot access sapas.args.")
         return getattr(active_item, "args", None)
+    if name in ("tag", "sapas_tag"):
+        try:
+            return ctx.get("CURRENT_SAPAS_TAG")
+        except Exception:
+            return None
     if name == "BasePowerSupply":
         from .instruments.power_supply.base import BasePowerSupply
         return BasePowerSupply
@@ -96,7 +101,7 @@ def __getattr__(name):
     raise AttributeError(f"module '{__name__}' has no attribute '{name}'")
 
 __all__ = [
-    "ctx", "link", "var", "measure", "psu", "args", "param", "arg",
+    "ctx", "link", "var", "measure", "psu", "args", "tag", "param", "arg",
     "TestItem", "ActionItem", "BaseItem", "Message",
     "BasePowerSupply", "BaseInstrument",
     "info", "warn", "error", "fail", "sleep", "ping"

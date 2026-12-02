@@ -16,6 +16,11 @@ A unified hardware test automation platform for the entire product lifecycle —
 
 ![Sapas Interactive TUI Dashboard](./docs/images/tui_screenshot.png)
 
+### 📊 100% Offline Station Quality Dashboard (`sapas summary`)
+Zero external servers required — Sapas records every run into a local SQLite database and generates an interactive single-file HTML analytics dashboard (Yield Trends, Top Failures Pareto, Retest & False-Fail Analysis, and Item SPC).
+
+![Sapas Station Quality Dashboard](./docs/images/summary_dashboard.png)
+
 ## The Problem It Solves: The Lifecycle Fragmentation
 
 In the lifecycle of hardware product development, testing is often fragmented across different teams and phases:

@@ -556,7 +556,10 @@ class Runner():
         # Handle log file
         if old_log_file.exists():
             if new_log_file.exists():
-                with open(old_log_file, "r", encoding="utf-8", errors="ignore") as f_in,                      open(new_log_file, "a", encoding="utf-8") as f_out:
+                with (
+                    open(old_log_file, "r", encoding="utf-8", errors="ignore") as f_in,
+                    open(new_log_file, "a", encoding="utf-8") as f_out,
+                ):
                     f_out.write(f_in.read())
                 with contextlib.suppress(Exception):
                     old_log_file.unlink(missing_ok=True)

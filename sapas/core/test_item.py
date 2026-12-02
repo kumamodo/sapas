@@ -71,7 +71,7 @@ class TestItem(BaseItem, ABC):
         self.logs_name = logs_name or getattr(self, "logs_name", None)
 
         # Retrieve the current tag from context and invoke optional subclass configuration hook
-        self.sapas_tag = ctx.get("CURRENT_SAPAS_TAG")
+        self._sapas_tag = ctx.get("CURRENT_SAPAS_TAG")
         prev_active_item = ctx.get("ACTIVE_ITEM")
         ctx.set("ACTIVE_ITEM", self)
         try:
@@ -121,8 +121,8 @@ class TestItem(BaseItem, ABC):
         args_dict = vars(args) if args is not None else {}
         for attr in attr_names:
             val = str(getattr(self, attr))
-            if self.sapas_tag and '{}' in val:
-                val = val.replace('{}', str(self.sapas_tag))
+            if self._sapas_tag and '{}' in val:
+                val = val.replace('{}', str(self._sapas_tag))
             for k, v in args_dict.items():
                 token = f"{{{k}}}"
                 if token in val and v is not None:
@@ -137,7 +137,7 @@ class TestItem(BaseItem, ABC):
         os.makedirs(self.outputFolder, exist_ok=True)
 
         # Initialize the ResultManager
-        self.pResult = ResultManager(self.outputFolder, self.criteria_file, self.measure_file, sapas_tag=self.sapas_tag)
+        self.pResult = ResultManager(self.outputFolder, self.criteria_file, self.measure_file, sapas_tag=self._sapas_tag)
 
         # Retrieve the list of criteria items and mapping from the ResultManager.
         item_names = self.pResult.get_item_names()
@@ -179,9 +179,15 @@ class TestItem(BaseItem, ABC):
 
     def _log_impl(self, message: str, *args: any, tag: str = "USER") -> None:
         """Internal logging implementation."""
+        from sapas.modules.log import _thread_local
         formatted_tag = f"[{tag:^8}]"
         full_message = f"{formatted_tag} {message}"
-        self.logger.info(full_message, *args)
+        prev_logging = getattr(_thread_local, 'is_logging', False)
+        _thread_local.is_logging = True
+        try:
+            self.logger.info(full_message, *args)
+        finally:
+            _thread_local.is_logging = prev_logging
 
     def info(self, message: str, *args: any) -> None:
         """Logs an informational message."""
@@ -209,6 +215,25 @@ class TestItem(BaseItem, ABC):
     @measure.setter
     def measure(self, value):
         self._measure_proxy = value
+
+    @property
+    def sapas_tag(self):
+        if not getattr(self, '_sapas_tag_deprecated_shown', False):
+            msg = (
+                "[DEPRECATION] self.sapas_tag is deprecated and will be removed in future versions.\n"
+                "             Please use sapas.tag instead for consistency."
+            )
+            if hasattr(self, 'logger') and self.logger:
+                self.warn(msg)
+            else:
+                from sapas.modules.log import warn
+                warn(msg, tag="WARN")
+            setattr(self, '_sapas_tag_deprecated_shown', True)
+        return self._sapas_tag
+
+    @sapas_tag.setter
+    def sapas_tag(self, value):
+        self._sapas_tag = value
 
     def sapas_config(self) -> None:
         """
@@ -278,8 +303,8 @@ class TestItem(BaseItem, ABC):
                 script_name = os.path.basename(inspect.getfile(self.__class__))
             except Exception:
                 script_name = f"{self.__class__.__name__.lower()}.py"
-        if self.sapas_tag:
-            script_display = f"{script_name} ({self.sapas_tag})"
+        if self._sapas_tag:
+            script_display = f"{script_name} ({self._sapas_tag})"
         else:
             script_display = str(script_name)
 
