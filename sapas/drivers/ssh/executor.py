@@ -111,6 +111,7 @@ class SSHExecutor:
         return output
 
     def connect(self, timeout=3):
+        self._is_closed = False
         try:
             self.client = paramiko.SSHClient()
             self.client.set_missing_host_key_policy(paramiko.AutoAddPolicy)
@@ -174,7 +175,26 @@ class SSHExecutor:
         except Exception:
             pass
         finally:
+            self.channel = None
+            self.client = None
             self._is_closed = True
+
+    def _reconnect_with_retry(self, max_retries=3, retry_delay=1):
+        """Closes stale session and attempts reconnection with bounded retries."""
+        warn('Connection lost, attempting to reconnect...', tag='SSH')
+        for i in range(max_retries):
+            try:
+                self.close()
+                self.connect()
+                info(f'Reconnected successfully on attempt {i+1}.', tag='SSH')
+                return
+            except Exception:
+                if i == max_retries - 1:
+                    error_msg = f"Failed to reconnect after {max_retries} attempts."
+                    error(error_msg, tag='SSH')
+                    raise RuntimeError(error_msg)
+                warn(f'Reconnect attempt {i+1} failed. Retrying in {retry_delay}s...', tag='SSH')
+                time.sleep(retry_delay)
 
     def send_command(self, command, timeout=3, wait_for_prompt=True, stop_chars=None):
         """
@@ -186,23 +206,8 @@ class SSHExecutor:
             wait_for_prompt (bool): If False, return immediately after sending (async mode).
             stop_chars (list): Custom prompt characters to stop on.
         """
-        max_retries = 3
-        retry_delay = 1
-
         if not self.is_active():
-            warn('Connection lost, attempting to reconnect...', tag='SSH')
-            for i in range(max_retries):
-                try:
-                    self.connect()
-                    info(f'Reconnected successfully on attempt {i+1}.', tag='SSH')
-                    break
-                except Exception as e:
-                    if i == max_retries - 1:
-                        error_msg = f"Failed to reconnect after {max_retries} attempts."
-                        error(error_msg, tag='SSH')
-                        raise RuntimeError(error_msg)
-                    warn(f'Reconnect attempt {i+1} failed. Retrying in {retry_delay}s...', tag='SSH')
-                    time.sleep(retry_delay)
+            self._reconnect_with_retry()
 
         info(f'[CMD]: {command}', tag='SSH')
         cmd_to_send = command if command.endswith('\n') else command + '\n'
@@ -221,6 +226,7 @@ class SSHExecutor:
             # Last ditch effort: if send fails even after is_active check, 
             # it might have just died. 
             warn(f'Send failed ({e}), one final retry of the command...', tag='SSH')
+            self.close()
             self.connect()
             self.channel.send(cmd_to_send)
         
@@ -228,6 +234,11 @@ class SSHExecutor:
             return f'[CMD]: {command} sent (async).'
             
         results = self.__get_response(self.channel, timeout, stop_chars)
+        if not results and not self.is_active():
+            warn('Connection dropped with 0 bytes received (half-open socket). Reconnecting and retrying command...', tag='SSH')
+            self._reconnect_with_retry()
+            self.channel.send(cmd_to_send)
+            results = self.__get_response(self.channel, timeout, stop_chars)
         return results
     
     def __del__(self):

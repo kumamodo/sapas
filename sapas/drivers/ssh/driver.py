@@ -95,16 +95,12 @@ class SSHDriver:
         return self._sftp.get_folder(remote_dir, local_dir)
 
     def close(self):
-        if not self._connected and not self._sftp_connected:
-            return 
-       
-        # Call the close method of the Executor above.
-        if self._ssh and self._connected:
+        if self._ssh:
             self._ssh.close()
-        
+
         if self._sftp and self._sftp_connected:
             self._sftp.close()
-            
+
         self._connected = False
         self._sftp_connected = False
 
