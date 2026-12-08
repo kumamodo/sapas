@@ -1,0 +1,3 @@
+Test Item,LSL,USL,Measured,Status,Description,ErrCode
+CHECK_BASIC,PASS,PASS,NA,NA,Basic station check item,E001
+CHECK_EXTRA,PASS,PASS,NA,NA,Extended full-profile check item,E002

@@ -76,8 +76,8 @@ class Message:
             # RichHandler automatically handles timestamps and log levels,
             # so no additional formatter is needed.
             rich_handler = RichHandler(
-                # Set a wider width to prevent table wrapping.
-                console=Console(width=150),
+                # Auto-detect terminal width cleanly without padding beyond window bounds.
+                console=Console(),
                 rich_tracebacks=True,
                 markup=False,
                 # Set it to False if you don’t want to see
