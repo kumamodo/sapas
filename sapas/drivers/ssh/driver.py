@@ -94,6 +94,14 @@ class SSHDriver:
         info(f"[DOWNLOAD_DIR]: {remote_dir} -> {local_dir}", tag='SSH')
         return self._sftp.get_folder(remote_dir, local_dir)
 
+    def check_file_exists(self, remote_path):
+        self.connect_sftp()
+        return self._sftp.check_file_exists(remote_path)
+
+    def mkdir(self, remote_path, mode=511, ignore_existing=False):
+        self.connect_sftp()
+        return self._sftp.mkdir(remote_path, mode=mode, ignore_existing=ignore_existing)
+
     def close(self):
         if self._ssh:
             self._ssh.close()
