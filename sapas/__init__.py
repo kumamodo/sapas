@@ -92,6 +92,26 @@ def __getattr__(name):
             return ctx.get("CURRENT_SAPAS_TAG")
         except Exception:
             return None
+    if name == "output_dir":
+        from pathlib import Path
+        try:
+            active_item = ctx.get("ACTIVE_ITEM")
+        except Exception:
+            active_item = None
+        if active_item is None:
+            raise RuntimeError("No active script running in execution context. Cannot access sapas.output_dir.")
+        item_folder = getattr(active_item, "outputFolder", None)
+        if item_folder:
+            return Path(item_folder)
+        workspace_root = ctx.get("WORKSPACE_ROOT")
+        item_args = getattr(active_item, "args", None)
+        sn = getattr(item_args, "serialNumber", None) or ctx.get("SERIAL_NUMBER") or "UNKNOWN"
+        ts = getattr(item_args, "timeStamp", None) or ctx.get("TIME_STAMP")
+        if workspace_root and ts:
+            out_dir = Path(workspace_root) / "output" / str(sn) / str(ts)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            return out_dir
+        raise RuntimeError("Output directory is not available yet in the current execution context.")
     if name == "BasePowerSupply":
         from .instruments.power_supply.base import BasePowerSupply
         return BasePowerSupply
@@ -101,7 +121,7 @@ def __getattr__(name):
     raise AttributeError(f"module '{__name__}' has no attribute '{name}'")
 
 __all__ = [
-    "ctx", "link", "var", "measure", "psu", "args", "tag", "param", "arg",
+    "ctx", "link", "var", "measure", "psu", "args", "tag", "output_dir", "param", "arg",
     "TestItem", "ActionItem", "BaseItem", "Message",
     "BasePowerSupply", "BaseInstrument",
     "info", "warn", "error", "fail", "sleep", "ping"

@@ -101,7 +101,7 @@ class SFTPClient:
         folder_name = os.path.basename(local_dir.rstrip('/\\'))
         remote_dir = remote_dir.replace('\\', '/').rstrip('/')
         
-        # 若 remote_dir 的最後一層名稱不等於 local_dir 名稱，才自動補上資料夾名稱
+        # Append local folder name only if remote_dir does not already end with it
         if os.path.basename(remote_dir) != folder_name:
             remote_dir = f"{remote_dir}/{folder_name}"
 

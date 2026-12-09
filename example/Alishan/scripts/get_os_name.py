@@ -29,3 +29,8 @@ class OsName(TestItem):
         # The name "OS_NAME" comes from the item name defined in your criteria file.
         sapas.measure.OS_NAME = extracted_name
         sapas.info(f"Extracted OS Name for Measurement: {extracted_name}")
+
+        # Example: Save custom artifact inside this TestItem's output folder (output/<SN>/<timestamp>/GET_OS_NAME/)
+        demo_file = sapas.output_dir / "demo_test.txt"
+        demo_file.write_text(f"OS_NAME={extracted_name}\nRaw={raw_output}\n", encoding="utf-8")
+        sapas.info(f"Saved custom output artifact: {demo_file}")
