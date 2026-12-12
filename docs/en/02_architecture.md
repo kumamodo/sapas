@@ -6,8 +6,8 @@ The architectural design of Sapas aims to decouple "test logic", "environment co
 
 ## 1. ExecutionContext
 
-`ExecutionContext` is the data hub of the entire system. It automatically merges configuration files at startup. The priority is as follows:
-`stations/Function/station.yaml` > `configs/project.yaml` > `site_infra.yaml`.
+`ExecutionContext` is the data hub of the entire system. It automatically merges configuration files at startup. The priority is as follows (later overrides earlier):
+`site_infra.yaml` > `stations/Function/station.yaml` > `configs/project.yaml`.
 
 **Example**:
 `FACTORY_LOCATION: Chiayi` is defined in `site_infra.yaml`. In `function.flow`, this variable can be used directly for decision-making.

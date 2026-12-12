@@ -67,8 +67,8 @@ Displays raw outputs from the testing engine in a scrolling text area:
 
 - `[ ITEM ]`: Boundary separator indicating the start of a test item
 - `[ RUNNER ]`: Test framework runtime messages (e.g., snapshot export, resource cleanup)
-- `[ ACTION ]`: Business logs triggered via `sapas.info()` in test scripts
-- `[ USER ]`: Raw outputs from standard `print()` statements in user scripts
+- `[ USER ]`: Business logs triggered via `sapas.info()` in test scripts
+- `[ PRINT ]`: Raw outputs from standard `print()` statements in user scripts
 - `[ WARN ]`: Non-critical warning messages (displayed in yellow)
 - `[ ERROR ]`: Critical error messages (displayed in red)
 
@@ -115,13 +115,14 @@ Once the test run completes, a **Result Banner** overlays the center area (see S
 
 | Log Prefix | Color | Meaning |
 |------|------|------|
-| `[ ACTION ]` | White | General script output / execution logs |
+| `[ USER ]` | Cyan/Teal | Business logs from `sapas.info()` in test scripts |
+| `[ PRINT ]` | Default foreground | Raw text from `print()` statements in scripts |
+| `[ ACTION ]` | Gray-purple | Action-level messages |
 | `[ WARN ]` | 🟡 Yellow | Non-critical warning; test execution continues |
 | `[ ERROR ]` | 🔴 Red | Critical error; may cause subsequent steps to fail |
 | `[ RUNNER ]` | Gray-blue | Test engine framework messages (snapshots, system teardown) |
 | `[ ITEM ]` | Blue-white | Test step boundary line |
-| `[ USER ]` | Default foreground | Raw text from `print()` statements in scripts |
-| `[ DELAY ]` | Cyan | Countdown info from delay timers |
+| `[ DELAY ]` | Default / Cyan prefix | Countdown info from delay timers |
 
 ---
 
@@ -303,3 +304,5 @@ When finished debugging, press **`Esc`** or **`F7`** to exit Debug Mode. If any 
 | `Error Code` displays `CHECK` | Certain test items require manual visual validation | Contact the test engineer; do not dispatch the unit to next station |
 | Start button is unresponsive | Serial number field is empty, or a test is already running | Check if the serial number is entered, or wait for active run to end |
 | Live Log output overflows the pane | Voluminous logs generated | Use scrollbars to review history; automatically clears on next test |
+
+> 💡 **Advanced Integration**: The TUI also integrates with **Station Guard** (displaying `RemoteRestartScreen` upon remote unlock) and **External Trigger & Lazy SN Binding**. See [10 Station Guard Guide](10_station_guard_guide.md) and [11 Station Trigger & Lazy SN Guide](11_station_trigger_and_lazy_sn_guide.md).

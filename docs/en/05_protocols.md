@@ -11,7 +11,7 @@ You can define connection information in `station.yaml` or `project.yaml`:
 LINK:
   # --- MAIN DUT: Primary Device Under Test ---
   main_dut:
-    type: ssh                # Connection type: supports ssh, adb, uart
+    type: ssh                # Connection type: supports ssh, adb, uart, udp, power_supply (psu)
     host: 192.168.1.110      # Device IP address
     user: kumamodo           # Login username
     password: ''             # Login password
@@ -23,7 +23,7 @@ LINK:
 Sapas provides two ways to retrieve connection instances in your scripts:
 
 1.  **Universal Link Manager**: Use `sapas.link.get(name)` for any protocol.
-2.  **Dedicated Context Managers**: Use `ctx.ssh.get(name)`, `ctx.adb.get(name)`, `ctx.udp.get(name)`, or `ctx.uart.get(name)` for better type hinting and protocol-specific validation.
+2.  **Dedicated Context Managers**: Use `ctx.ssh.get(name)`, `ctx.adb.get(name)`, `ctx.udp.get(name)`, `ctx.uart.get(name)`, or `sapas.psu.get(name)` (`ctx.psu.get(name)`) for better type hinting and protocol-specific validation.
 
 ---
 
@@ -59,6 +59,14 @@ ssh.upload_dir("tools/my_app", "/data/my_app") # Also uploads to /data/my_app
 
 # Recursively download directory
 ssh.download_dir("/data/output_logs", "local/output_logs")
+
+# Check remote file existence / create remote directory
+if not ssh.check_file_exists("/data/my_app/ready.flag"):
+    ssh.mkdir("/data/my_app", ignore_existing=True)
+
+# Check connection health and reconnect
+if not ssh.is_alive():
+    ssh.reconnect()
 ```
 
 ## ADB Driver (ADBDriver)
@@ -153,4 +161,43 @@ response = uart.exec('uname -a')
 print(response)
 ```
 
-All drivers are encapsulated under `sapas.drivers`, allowing developers to easily extend custom communication protocols.
+## Power Supply Instrument Layer (PSU)
+
+Sapas includes a unified DC Power Supply abstraction under `sapas.instruments.power_supply`, supporting multiple vendors (`gw_instek`, `itech`, `xulian`, and generic `scpi`) across multiple transports (`tcp`, `uart`, `visa`), with built-in over-voltage and over-current safety limits (`protection`).
+
+### Configuration Example:
+```yaml
+LINK:
+  main_psu:
+    type: power_supply        # Alias: psu
+    driver: gw_instek         # Supported: gw_instek (gw), itech (it), xulian, scpi
+    transport:
+      type: tcp               # Supported: tcp (socket/lan), uart (serial/com), visa (usbtmc)
+      host: "192.168.1.200"   # TCP uses host/port; UART uses port/baudrate; VISA uses resource
+      port: 2268
+      timeout: 3.0
+    protection:
+      max_voltage: 24.0       # [Optional] Raises ValueError if requested voltage exceeds limit
+      max_current: 5.0        # [Optional] Current limit protection (A)
+```
+
+### Code Example:
+```python
+import sapas
+
+# Retrieve PSU instance (sapas.link.get('main_psu') is also supported)
+psu = sapas.psu.get('main_psu')
+
+# Configure voltage/current limit and turn output on
+psu.output_on(voltage=12.0, current=2.0)
+
+# Measure real-time output voltage and current
+v = psu.measure_voltage()
+i = psu.measure_current()
+sapas.info(f"PSU Output: {v} V / {i} A")
+
+# Turn output off
+psu.output_off()
+```
+
+All drivers and instruments are encapsulated under `sapas.drivers` and `sapas.instruments`, allowing developers to easily extend custom communication protocols and instruments.

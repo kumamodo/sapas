@@ -182,9 +182,9 @@ class ReportDemo(sapas.ActionItem):
 
 ---
 
-## 6. Connection Driver (sapas.link)
+## 6. Connection & Instrument Access (sapas.link / sapas.psu)
 
-`sapas.link` is used to get connection objects defined in `station.yaml`.
+`sapas.link` is used to get connection objects defined in `station.yaml`. For power supplies, you can also use `sapas.psu.get(name)` to get a type-checked `BasePowerSupply` instance.
 
 ```python
 import sapas
@@ -196,6 +196,10 @@ def run_test(self):
     # Execute command and get results
     result = ssh.exec("uname -a")
     sapas.info(f"OS Version: {result.stdout}")
+
+    # Get Power Supply named 'main_psu' and measure voltage
+    psu = sapas.psu.get("main_psu")
+    sapas.info(f"Voltage: {psu.measure_voltage()} V")
 ```
 
 ---
@@ -204,7 +208,7 @@ def run_test(self):
 
 Within a script, it is recommended to use the global log functions provided by `sapas`. The system automatically detects the current script execution context (`TestItem` or `ActionItem`), applies the correct tag, and outputs the logs simultaneously to the console and the corresponding log file.
 
-- **`sapas.info(msg)`**: Records general information. Displayed as `[  USER  ]` in `TestItem` and `[ ACTION ]` in `ActionItem`.
+- **`sapas.info(msg)`**: Records general information. Displayed as `[  USER  ]` in both `TestItem` and `ActionItem` (while standard `print()` statements output `[ PRINT  ]`).
 - **`sapas.warn(msg)`**: Records warning information (Tag: `[  WARN  ]`).
 - **`sapas.error(msg)`**: Records error information (Tag: `[ ERROR  ]`).
 - **`sapas.fail(msg)`** / **`self.fail(msg)`**: Explicitly marks an Action test as failed and aborts execution (Exit Code `80` / Status `FAIL`). Automatically logs error message and sets `ERROR_DESCRIPTION`.
@@ -244,15 +248,14 @@ class SleepDemo(sapas.ActionItem):
 
 Running this script outputs the following logs dynamically:
 ```text
-[ ACTION ] [DELAY] Sleep for 5.5 seconds.
-[ ACTION ] [DELAY] Countdown 6 sec...
-[ ACTION ] [DELAY] Countdown 5 sec...
-[ ACTION ] [DELAY] Countdown 4 sec...
-[ ACTION ] [DELAY] Countdown 3 sec...
-[ ACTION ] [DELAY] Countdown 2 sec...
-[ ACTION ] [DELAY] Countdown 1 sec...
-[ ACTION ] [DELAY] Countdown 0.5 sec...
-[ ACTION ] [DELAY] Sleep finished.
+[  USER  ] [DELAY] Sleep for 5.5 seconds.
+[  USER  ] [DELAY] Countdown 0.5 sec...
+[  USER  ] [DELAY] Countdown 5 sec...
+[  USER  ] [DELAY] Countdown 4 sec...
+[  USER  ] [DELAY] Countdown 3 sec...
+[  USER  ] [DELAY] Countdown 2 sec...
+[  USER  ] [DELAY] Countdown 1 sec...
+[  USER  ] [DELAY] Sleep finished.
 ```
 
 ---
@@ -410,7 +413,7 @@ This ensures the system automatically loads the corresponding YAML configuration
 
 ---
 
-## 12. Dynamic External Data Injection (`sapas.ctx.inject_yaml`)
+## 13. Dynamic External Data Injection (`sapas.ctx.inject_yaml`)
 
 Sapas provides `sapas.ctx.inject_yaml()` to dynamically inject external data (such as barcode scanner data, upstream MES/Shopfloor metadata, or external YAML config files) into global `sapas.var` / `sapas.ctx.external`:
 
@@ -436,4 +439,31 @@ class ShopfloorInit(sapas.ActionItem):
         # 3. Access injected data via sapas.var in subsequent steps
         mac = sapas.var.get("MAC_ADDRESS")
         sapas.info(f"Loaded MAC: {mac}")
+```
+
+---
+
+## 14. Output Directory & Tag Helpers (`sapas.output_dir` / `sapas.tag`)
+
+- **`sapas.output_dir`**: Returns a `pathlib.Path` pointing to the active item's output directory (`output/{SN}/{Timestamp}/{logs_folder}` for `TestItem`, or `output/{SN}/{Timestamp}` for `ActionItem`). Automatically creates the directory if needed.
+- **`sapas.tag`**: Retrieves the `--sapas-tag` string passed to the current step in the `.flow` file (`None` if unset). The legacy `self.sapas_tag` property is deprecated; use `sapas.tag` instead.
+
+```python
+import sapas
+
+class ArtifactDemo(sapas.TestItem):
+    measure_file  = "artifact_{}.txt"
+    result_file   = "artifact_{}_result.csv"
+    criteria_file = "artifact_{}_criteria.csv"
+    logs_folder   = "ARTIFACT_{}"
+    logs_name     = "artifact_{}.log"
+
+    def run_test(self):
+        # 1. Get current --sapas-tag
+        current_tag = sapas.tag or "DEFAULT"
+
+        # 2. Write extra diagnostic files using sapas.output_dir (Path object)
+        dump_path = sapas.output_dir / f"raw_{current_tag}.bin"
+        dump_path.write_text("diagnostic dump", encoding="utf-8")
+        sapas.info(f"Saved artifact to: {dump_path}")
 ```

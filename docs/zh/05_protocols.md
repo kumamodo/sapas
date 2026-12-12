@@ -11,7 +11,7 @@ Sapas 透過 `ConnectionManager` 統一管理與待測物 (DUT) 的連線。
 LINK:
   # --- MAIN DUT: Primary Device Under Test ---
   main_dut:
-    type: ssh                # Connection type: supports ssh, adb, uart
+    type: ssh                # Connection type: supports ssh, adb, uart, udp, power_supply (psu)
     host: 192.168.1.110      # Device IP address
     user: kumamodo           # Login username
     password: ''             # Login password
@@ -23,7 +23,7 @@ LINK:
 Sapas 在腳本中提供了兩種獲取連線實例的方式：
 
 1.  **通用連線管理器 (Universal)**：使用 `sapas.link.get(name)`，適用於所有通訊協定。
-2.  **專用上下文管理器 (Dedicated)**：使用 `ctx.ssh.get(name)`、`ctx.adb.get(name)`、`ctx.udp.get(name)` 或 `ctx.uart.get(name)`，可提供更好的開發者提示與協定驗證。
+2.  **專用上下文管理器 (Dedicated)**：使用 `ctx.ssh.get(name)`、`ctx.adb.get(name)`、`ctx.udp.get(name)`、`ctx.uart.get(name)` 或 `sapas.psu.get(name)`（`ctx.psu.get(name)`），可提供更好的開發者提示與協定驗證。
 
 ---
 
@@ -59,6 +59,14 @@ ssh.upload_dir("tools/my_app", "/data/my_app") # 同樣傳輸至 /data/my_app
 
 # 遞迴下載整個資料夾
 ssh.download_dir("/data/output_logs", "local/output_logs")
+
+# 檢查遠端檔案是否存在 / 建立遠端目錄
+if not ssh.check_file_exists("/data/my_app/ready.flag"):
+    ssh.mkdir("/data/my_app", ignore_existing=True)
+
+# 連線狀態檢查與斷線重連
+if not ssh.is_alive():
+    ssh.reconnect()
 ```
 
 ## ADB 驅動 (ADBDriver)
@@ -154,4 +162,43 @@ response = uart.exec('uname -a')
 print(response)
 ```
 
-所有驅動都封裝在 `sapas.drivers` 下，開發者可以輕鬆擴展自定義的通訊協定。
+## 電源供應器儀器層 (Power Supply / PSU)
+
+Sapas 在 `sapas.instruments.power_supply` 中內建了統一的電源供應器抽象層，支援多廠牌（`gw_instek`、`itech`、`xulian` 與標準 `scpi`）與多種傳輸介面（`tcp`、`uart`、`visa`），並內建過壓 / 過流軟硬體保護限制 (`protection`)。
+
+### 配置範例：
+```yaml
+LINK:
+  main_psu:
+    type: power_supply        # 亦可使用別名: psu
+    driver: gw_instek         # 支援: gw_instek (gw), itech (it), xulian, scpi
+    transport:
+      type: tcp               # 支援: tcp (socket/lan), uart (serial/com), visa (usbtmc)
+      host: "192.168.1.200"   # TCP 模式使用 host/port；UART 使用 port/baudrate；VISA 使用 resource
+      port: 2268
+      timeout: 3.0
+    protection:
+      max_voltage: 24.0       # [選填] 超過此上限將主動拋出 ValueError 保護待測物
+      max_current: 5.0        # [選填] 電流上限保護 (A)
+```
+
+### 程式碼範例：
+```python
+import sapas
+
+# 取得 PSU 實例（亦可使用 sapas.link.get('main_psu')）
+psu = sapas.psu.get('main_psu')
+
+# 設定電壓與電流上限並開啟輸出
+psu.output_on(voltage=12.0, current=2.0)
+
+# 即時量測輸出電壓與電流
+v = psu.measure_voltage()
+i = psu.measure_current()
+sapas.info(f"PSU 輸出: {v} V / {i} A")
+
+# 關閉輸出
+psu.output_off()
+```
+
+所有驅動都封裝在 `sapas.drivers` 與 `sapas.instruments` 下，開發者可以輕鬆擴展自定義的通訊協定與儀器。

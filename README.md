@@ -57,16 +57,23 @@ Sapas provides a clean abstraction layer that allows RD, TE, and Factory operato
 
 ## Why Sapas?
 
-* **Bridge the Gap**: Stop re-writing scripts. The exact same Python code written during early validation can be directly deployed onto the production line or used in automated regression testing.
+* **Bridge the Gap**: Run the exact same Python test code from early lab validation directly on the factory line or in CI/CD regression.
 * **Separation of Concerns**:
-  * **RD** controls the **Logic** (How to interact with the device).
-  * **TE** controls the **Criteria & Sequence** (What defines a PASS/FAIL and in what order).
-  * **Sapas Engine** controls the **Infrastructure** (Logs, UI, data convergence, and hardware connection pools).
-* **Defensive by Design**: Implements strict data normalization (e.g., rigid boolean convergence) and contract checking (`opas.var.require`) to prevent laboratory scripts from breaking under harsh factory environments.
-* **Industrial Safety & Remote Interlock**: Built-in **Station Guard** system bridges remote R&D SSH maintenance and on-site factory floor safety. It enforces physical safety interlocks on station displays, eliminates accidental MES contamination, and provides emergency brakes.
-* **Standalone HTML Diagnostic Reports**: Every test cycle automatically generates a 100% offline, single-file HTML report (`{SN}_{Timestamp}_{PASS|FAIL|STOP}.html`) bundling Fixture ID, Retest counter, collapsible per-script (`[+] script.py`) measurement tables (with auto-expand on failure and per-script execution times), and embedded raw console logs — allowing operators to send a single lightweight file for instant remote triage.
-* **Local SQLite Station Database & Interactive Yield Dashboard (`sapas summary`)**: Every test cycle is recorded in `< 2ms` (SQLite `WAL` mode) into `output/sapas_local_{STATION}_{FIXTURE_ID}.db` with indexed summary columns plus a complete JSON measurement snapshot. Running `sapas summary` (or `sapas summary <path/to/file.db>`) generates a 100% offline interactive SPA dashboard (`station_summary_{STATION}_{FIXTURE_ID}.html`) featuring in-browser date/status/search filtering, real-time FPY & overall yield recalculation, Top Failures Pareto breakdown, hourly/daily throughput trends, and an embedded **Database Snapshot Modal** so engineers can inspect full measurement tables even after raw station folders are archived to FTP/NAS.
-* **Aesthetic & Noise-Free CLI**: A unified terminal output powered by `rich`, using balanced visual markers (`✓` / `❌`) ensuring that field technicians or developers can instantly read station health without parsing through raw text noise.
+  * **RD** owns the **Logic** (how to talk to the hardware).
+  * **TE** owns the **Criteria & Sequence** (pass/fail limits and test order).
+  * **Sapas Engine** owns the **Infrastructure** (logging, UI, data convergence, and connection pools).
+* **Defensive by Design**: Enforces strict data normalization and contract checks (`sapas.var.require`) so lab scripts don't break on the shop floor.
+* **Industrial Safety & Remote Interlock**: Built-in **Station Guard** locks the local station display during remote SSH maintenance, blocks accidental MES uploads, and provides an on-site emergency brake.
+* **Offline HTML Reports & Local Yield Analytics**: Every run outputs a self-contained single-file HTML report (auto-expanding failures) and logs to a local SQLite database for `sapas summary` dashboards.
+* **Noise-Free CLI**: Unified `rich` terminal output with clear visual markers (`✓` / `❌`) so engineers and operators can read station health at a glance.
+
+<details>
+<summary>Technical highlights: HTML report structure &amp; local SQLite dashboard</summary>
+
+* **Standalone HTML Report** (`output/{SN}/{SN}_{Timestamp}_{PASS|FAIL|STOP}.html`): 100% offline with zero external CDN dependencies; includes Fixture ID, Retest counter, collapsible per-script (`[+] script.py`) measurement tables (auto-expanded on failure/crash with per-script duration), and embedded raw console logs.
+* **Local SQLite Station DB &amp; Dashboard** (`output/sapas_local_{STATION}_{FIXTURE_ID}.db`): Records every cycle in `< 2ms` (SQLite `WAL` mode) with indexed summary columns + full JSON measurement snapshots. Run `sapas summary` (or `sapas summary <path/to/file.db>`) to generate `station_summary_{STATION}_{FIXTURE_ID}.html` with in-browser date/status/search filtering, real-time FPY &amp; yield recalculation, Top Failures Pareto, throughput trends, and a **Database Snapshot Modal** that works even after raw folders are archived to FTP/NAS. See [Architecture](./docs/en/02_architecture.md) for details.
+
+</details>
 
 ---
 

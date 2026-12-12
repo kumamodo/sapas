@@ -44,11 +44,11 @@ This document lists common errors you may encounter when using the Sapas framewo
 - **Cause**: Network issues, incorrect IP, wrong username/password, or the target machine does not have the SSH service enabled.
 - **Solution**:
   1. Use manual tools (such as PuTTY or the `ssh` command) to confirm connectivity.
-  2. Check the `link` configuration in `project.yaml` or `station.yaml`.
+  2. Check the uppercase `LINK` configuration in `project.yaml` or `station.yaml` (lowercase `link` is deprecated).
 
 ### Q: SFTP upload/download error
 - **Cause**: Insufficient permissions (Permission Denied) or the remote directory does not exist.
-- **Solution**: Ensure the remote path has write permissions, or use `ssh.exec("mkdir -p ...")` to create the directory first.
+- **Solution**: Ensure the remote path has write permissions. `ssh.upload()` automatically creates missing remote parent directories, or you can call `ssh.mkdir(remote_path, ignore_existing=True)` explicitly.
 
 ---
 

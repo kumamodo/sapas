@@ -182,9 +182,9 @@ class ReportDemo(sapas.ActionItem):
 
 ---
 
-## 6. 連線驅動 (sapas.link)
+## 6. 連線與儀器存取 (sapas.link / sapas.psu)
 
-`sapas.link` 用於獲取在 `station.yaml` 中定義的連線物件。
+`sapas.link` 用於獲取在 `station.yaml` 中定義的連線物件；若目標為電源供應器，也可直接使用 `sapas.psu.get(name)` 取得型別檢查過的 `BasePowerSupply` 實例。
 
 ```python
 import sapas
@@ -196,6 +196,10 @@ def run_test(self):
     # 執行指令並獲取結果
     result = ssh.exec("uname -a")
     sapas.info(f"OS Version: {result.stdout}")
+
+    # 獲取名為 'main_psu' 的電源供應器並量測電壓
+    psu = sapas.psu.get("main_psu")
+    sapas.info(f"Voltage: {psu.measure_voltage()} V")
 ```
 
 ---
@@ -204,7 +208,7 @@ def run_test(self):
 
 在腳本中，推薦使用 `sapas` 提供之全域日誌函數進行日誌輸出。系統會自動檢測目前執行腳本的上下文（`TestItem` 或 `ActionItem`），自動套用合適的日誌標籤（Tag）並將日誌同時輸出至終端機與對應的日誌檔案中。
 
-- **`sapas.info(msg)`**: 紀錄一般資訊。在 `TestItem` 中顯示標籤為 `[  USER  ]`；在 `ActionItem` 中顯示標籤為 `[ ACTION ]`。
+- **`sapas.info(msg)`**: 紀錄一般資訊。在 `TestItem` 與 `ActionItem` 中皆顯示標籤為 `[  USER  ]`（而腳本內的 `print()` 會顯示為 `[ PRINT  ]`）。
 - **`sapas.warn(msg)`**: 紀錄警告資訊 (Tag: `[  WARN  ]`)。
 - **`sapas.error(msg)`**: 紀錄錯誤資訊 (Tag: `[ ERROR  ]`)。
 - **`sapas.fail(msg)`** / **`self.fail(msg)`**: 主動宣告 Action 測試失敗並中斷執行 (Exit Code `80` / Status `FAIL`)。自動記錄 Error 日誌並將原因寫入全域 `ERROR_DESCRIPTION`。
@@ -244,15 +248,14 @@ class SleepDemo(sapas.ActionItem):
 
 執行此腳本時，會自動在 Log 中輸出如下內容：
 ```text
-[ ACTION ] [DELAY] Sleep for 5.5 seconds.
-[ ACTION ] [DELAY] Countdown 6 sec...
-[ ACTION ] [DELAY] Countdown 5 sec...
-[ ACTION ] [DELAY] Countdown 4 sec...
-[ ACTION ] [DELAY] Countdown 3 sec...
-[ ACTION ] [DELAY] Countdown 2 sec...
-[ ACTION ] [DELAY] Countdown 1 sec...
-[ ACTION ] [DELAY] Countdown 0.5 sec...
-[ ACTION ] [DELAY] Sleep finished.
+[  USER  ] [DELAY] Sleep for 5.5 seconds.
+[  USER  ] [DELAY] Countdown 0.5 sec...
+[  USER  ] [DELAY] Countdown 5 sec...
+[  USER  ] [DELAY] Countdown 4 sec...
+[  USER  ] [DELAY] Countdown 3 sec...
+[  USER  ] [DELAY] Countdown 2 sec...
+[  USER  ] [DELAY] Countdown 1 sec...
+[  USER  ] [DELAY] Sleep finished.
 ```
 
 ---
@@ -410,7 +413,7 @@ sapas <腳本名稱>
 
 ---
 
-## 12. 動態外部數據注入 (`sapas.ctx.inject_yaml`)
+## 13. 動態外部數據注入 (`sapas.ctx.inject_yaml`)
 
 Sapas 提供了 `sapas.ctx.inject_yaml()` 函式，用於在測試執行期間動態將外部數據（例如條碼槍掃碼資訊、上游 MES/Shopfloor 數據或外部 YAML 配置文件）注入到全域 `sapas.var` / `sapas.ctx.external` 數據中：
 
@@ -436,5 +439,32 @@ class ShopfloorInit(sapas.ActionItem):
         # 3. 在隨後的步驟中透過 sapas.var 讀取
         mac = sapas.var.get("MAC_ADDRESS")
         sapas.info(f"Loaded MAC: {mac}")
+```
+
+---
+
+## 14. 輸出目錄與標籤助手 (`sapas.output_dir` / `sapas.tag`)
+
+- **`sapas.output_dir`**: 回傳目前執行中項目對應輸出資料夾的 `pathlib.Path` 物件（`TestItem` 會指向該測項的 `output/{SN}/{Timestamp}/{logs_folder}`；`ActionItem` 則指向 `output/{SN}/{Timestamp}`）。若目錄尚未建立會自動建立。
+- **`sapas.tag`**: 取得當前步驟在 `.flow` 中透過 `--sapas-tag` 傳入的標籤字串（無標籤時為 `None`）。舊寫法 `self.sapas_tag` 已棄用（Deprecated），請改用 `sapas.tag`。
+
+```python
+import sapas
+
+class ArtifactDemo(sapas.TestItem):
+    measure_file  = "artifact_{}.txt"
+    result_file   = "artifact_{}_result.csv"
+    criteria_file = "artifact_{}_criteria.csv"
+    logs_folder   = "ARTIFACT_{}"
+    logs_name     = "artifact_{}.log"
+
+    def run_test(self):
+        # 1. 取得當前 --sapas-tag
+        current_tag = sapas.tag or "DEFAULT"
+
+        # 2. 使用 sapas.output_dir (Path 物件) 寫入額外除錯檔案
+        dump_path = sapas.output_dir / f"raw_{current_tag}.bin"
+        dump_path.write_text("diagnostic dump", encoding="utf-8")
+        sapas.info(f"Saved artifact to: {dump_path}")
 ```
 

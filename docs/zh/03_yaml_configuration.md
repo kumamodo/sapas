@@ -49,9 +49,13 @@ Sapas 採用多層級的 YAML 配置系統，讓開發者能彈性管理全域�
 *   **用途**：定義該工位的標準出廠標配硬體與測試規格（進 Git）。
 *   **典型參數**：`LINK` (工位專屬儀器如電源供應器、治具 PLC), `MONITOR` (站別環境連線監控), `STATION_ID`。
 
+### version.yaml (專案腳本版本號)
+*   **位置**：`{Project}/configs/version.yaml`（選填）。
+*   **用途**：集中定義專案的測試腳本版本號（例如 `SCRIPT_VERSION: v1.2.0` 或 `version: v1.2.0`，鍵名不分大小寫），啟動時會自動載入並顯示於 TUI `Information` 欄與測試報表中；若未提供則回退至 `project.yaml` / `station.yaml` 的設定或預設 `v0.0.0`。
+
 ---
 
-## 3. 系統核心保留變數
+## 4. 系統核心保留變數
 
 以下是 Sapas 框架內部會引用或自動生成的關鍵參數。請避免將其用於不相關的用途。
 
@@ -65,7 +69,8 @@ Sapas 採用多層級的 YAML 配置系統，讓開發者能彈性管理全域�
 | `IS_EXCEPTION_STOP` | Boolean | 若為 `True`，當腳本拋出異常或崩潰（非 `80` 錯誤碼）時，會立即中斷測試。設為 `False` 可在開發時搭配 `IS_FAIL_STOP` 做完整測試。 |
 | `ENABLE_SHOPFLOOR`| Boolean | 表示當前測試是否連接 Shopfloor。 |
 | `ENABLE_SMB` | Boolean | 是否將測試過程中的 Log 與數據 (通常為 `output/{序號}`) 上傳至 Server 以供日後追蹤。 |
-| `LINK` | Dict | 定義連線驅動（如 SSH、ADB、UDP、UART）。內部包含 `type`, `host`, `user`, `password`, `source_ip` (可選，綁定 PC 本地網卡來源 IP), `drain_timeout` (可選，UDP 封包排空超時) 等子參數。小寫的 `link` 屬舊式寫法，未來將棄用。 |
+| `LINK` | Dict | 定義連線驅動（如 SSH、ADB、UDP、UART、Power Supply / PSU）。內部包含 `type`, `host`, `user`, `password`, `source_ip` (可選，綁定 PC 本地網卡來源 IP), `drain_timeout` (可選，UDP 封包排空超時) 等子參數。小寫的 `link` 屬舊式寫法，未來將棄用。 |
+| `SCRIPT_VERSION` | String | (系統自動解析) 優先讀取 `{Project}/configs/version.yaml`，若無則回退至 YAML 設定值或 `v0.0.0`。 |
 | `MONITOR` | List / Dict | 定義工位環境監控目標（供 TUI `F6` Station Monitor 即時監測），支援 ICMP Ping 或 TCP Port 檢測。例如：Gateway、治具 PLC、DUT、伺服器等。 |
 | `WORKSPACE_ROOT`| Path | (系統自動生成) 指向當前執行指令的根目錄。 |
 | `ERROR_CODE` | String | (執行時生成) 目前測試狀態。常見值與含意：<br>- `PASS`：測試成功通過。<br>- `FAIL`：測試不合格（通常為 `verify` 指令判定失敗）。<br>- `CRITICAL`：嚴重異常（腳本崩潰、語法錯誤或連線中斷）。<br>- `STOP`：操作員手動中斷測試。<br>- `CHECK`：不代表測試不通過。當希望快速掃完所有測試項目後（例如設定 `IS_FAIL_STOP=False`），系統會將最終狀態設為 `CHECK`，提示工程師需自行至 Log 或介面中判定與確認每個測試項目的實際狀況。 |
@@ -74,7 +79,7 @@ Sapas 採用多層級的 YAML 配置系統，讓開發者能彈性管理全域�
 
 ---
 
-## 4. MONITOR 站別環境監控配置範例
+## 5. MONITOR 站別環境監控配置範例
 
 在 `station.yaml`（或本地 `site_infra.yaml`）中定義 `MONITOR:` 清單，TUI 介面按下 `F6` 時即可即時掌握各設備連通狀態：
 

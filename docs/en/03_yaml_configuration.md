@@ -49,6 +49,10 @@ This makes `sapas.var` a powerful global data hub, facilitating the transfer of 
 *   **Purpose**: Defines the standard factory equipment and test specifications for the station (tracked in Git).
 *   **Typical Parameters**: `LINK` (station-specific equipment such as power supplies, fixture PLCs), `MONITOR` (station environment connectivity monitoring), `STATION_ID`.
 
+### version.yaml (Project Script Version)
+*   **Location**: `{Project}/configs/version.yaml` (Optional).
+*   **Purpose**: Centrally defines the project's test script version (e.g., `SCRIPT_VERSION: v1.2.0` or `version: v1.2.0`, case-insensitive). Automatically resolved at startup and displayed in the TUI `Information` panel and test reports; falls back to YAML settings or `v0.0.0` if omitted.
+
 ---
 
 ## 4. System Core Reserved Variables
@@ -67,6 +71,7 @@ The following are key parameters referenced or automatically generated within th
 | `ENABLE_SMB` | Boolean | Whether to upload logs and data from the test process (usually `output/{Serial}`) to a server for later tracking. |
 | `LINK` | Dict | Defines connection drivers (e.g. SSH, ADB, UDP, UART, POWER_SUPPLY). Contains sub-parameters such as `type`, `host`, `user`, `password`, `source_ip` (optional local PC NIC source IP), `drain_timeout` (optional UDP packet chunk drain timeout). The lowercase `link` key is deprecated. |
 | `MONITOR` | List / Dict | Defines station environment monitoring targets (inspected live in the TUI `F6` Station Monitor), supporting ICMP Ping and TCP Port connectivity checks. Examples: Gateway, Fixture PLC, DUT, Server. |
+| `SCRIPT_VERSION` | String | (Auto-resolved) Reads `{Project}/configs/version.yaml` first, falling back to YAML config or `v0.0.0`. |
 | `WORKSPACE_ROOT`| Path | (Auto-generated) Points to the root directory where the command is executed. |
 | `ERROR_CODE` | String | (Generated at runtime) Current test status. Common values and meanings:<br>- `PASS`: Test passed successfully.<br>- `FAIL`: Test failed (usually due to a `verify` command failure).<br>- `CRITICAL`: Critical exception (script crash, syntax error, or connection lost).<br>- `STOP`: Test stopped manually by operator.<br>- `CHECK`: Does not mean the test failed. When you want to scan all test items quickly (e.g. setting `IS_FAIL_STOP=False`), the system sets the final status to `CHECK`, prompting the engineer to manually inspect the log or TUI to judge and verify the status of each test item. |
 | `ERROR_DESCRIPTION`| String | (Generated at runtime) Detailed description when a failure occurs. |

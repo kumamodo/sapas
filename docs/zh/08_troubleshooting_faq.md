@@ -44,11 +44,11 @@
 - **原因**：網路不通、IP 錯誤、帳號密碼不對，或目標機台未開啟 SSH 服務。
 - **解決**：
   1. 使用手動工具（如 PuTTY 或 `ssh` 指令）確認是否能連線。
-  2. 檢查 `project.yaml` 中的 `link` 配置。
+  2. 檢查 `project.yaml` 或 `station.yaml` 中的 `LINK`（大寫）配置；小寫 `link` 已棄用。
 
 ### Q: SFTP 上傳/下載出錯
 - **原因**：權限不足（Permission Denied）或遠端目錄不存在。
-- **解決**：確保遠端路徑具備寫入權限，或先使用 `ssh.exec("mkdir -p ...")` 建立目錄。
+- **解決**：確保遠端路徑具備寫入權限；`ssh.upload()` 會自動建立不存在的遠端父目錄，亦可先呼叫 `ssh.mkdir(remote_path, ignore_existing=True)` 建立目錄。
 
 ---
 

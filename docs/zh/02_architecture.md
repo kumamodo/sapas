@@ -6,8 +6,8 @@ Sapas 的架構設計旨在分離「測試邏輯」、「環境設定」與「�
 
 ## 1. ExecutionContext (執行上下文)
 
-`ExecutionContext` 是整個系統的數據中樞，它會在啟動時自動合併設定檔。優先權如下：
-`stations/Function/station.yaml` > `configs/project.yaml` > `site_infra.yaml`。
+`ExecutionContext` 是整個系統的數據中樞，它會在啟動時自動合併設定檔。優先權如下（後者覆蓋前者）：
+`site_infra.yaml` > `stations/Function/station.yaml` > `configs/project.yaml`。
 
 **範例**：
 在 `site_infra.yaml` 中定義了 `FACTORY_LOCATION: Chiayi`。在 `function.flow` 中就可以直接使用這個變數進行判斷。
