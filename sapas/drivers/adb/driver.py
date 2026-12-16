@@ -95,7 +95,7 @@ class ADBDriver:
         except (subprocess.SubprocessError, RuntimeError):
             return False
 
-    def exec(self, command, timeout=30, **kwargs):
+    def exec(self, command, timeout=30):
         """Executes a shell command on the ADB device."""
         self.ensure_connected()
 

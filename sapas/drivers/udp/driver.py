@@ -26,7 +26,7 @@ class UDPDriver:
                 self._connected = False
                 raise
 
-    def exec(self, command, timeout=None, drain_timeout=None, **kwargs):
+    def exec(self, command, timeout=None, drain_timeout=None):
         if not self._connected:
             self.connect()
 
@@ -87,4 +87,4 @@ class UDPDriver:
         self._connected = False
 
     def __repr__(self):
-        return f"<UDPDriver {self.host}:{self.port} (local:{self.client_port})>"
+        return f"<UDPDriver {self.host}:{self.server_port} (local:{self.client_port})>"

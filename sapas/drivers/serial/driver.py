@@ -29,7 +29,7 @@ class SerialDriver:
                 self._connected = False
                 raise
 
-    def exec(self, command, timeout=None, stop_chars=None, strip_echo=True, **kwargs):
+    def exec(self, command, timeout=None, stop_chars=None, strip_echo=True):
         if not self._connected:
             self.connect()
 
