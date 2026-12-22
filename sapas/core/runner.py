@@ -1,3 +1,4 @@
+import csv
 import sys
 import time
 import math
@@ -28,6 +29,7 @@ class Runner():
     def __init__(self, context):
         self.ctx = context
         self.executor = ScriptExecutor()
+        self.step_timings: list[dict] = []
 
         raw_root = self.ctx.get('WORKSPACE_ROOT')
         self.workspace_root = Path(raw_root) if raw_root else Path.cwd()
@@ -115,12 +117,41 @@ class Runner():
         )
         return result
 
-    def _run_test_script(self, item_str: str):
+    def _record_step_timing(self, block: str, step_type: str, target: str, status: str, duration_sec: float):
+        """Appends a step execution timing record for cycle_time.csv export."""
+        dur = round(max(0.0, float(duration_sec)), 3)
+        self.step_timings.append({
+            "step": len(self.step_timings) + 1,
+            "block": block,
+            "type": step_type,
+            "target": target,
+            "status": status,
+            "duration_sec": dur,
+        })
+
+    def _export_cycle_time_csv(self):
+        """Exports per-step execution durations to cycle_time.csv for Cycle Time analysis."""
+        if not self.step_timings:
+            return
+        csv_path = self.time_stamp_folder / "cycle_time.csv"
+        try:
+            self.time_stamp_folder.mkdir(parents=True, exist_ok=True)
+            fieldnames = ["step", "block", "type", "target", "status", "duration_sec"]
+            with csv_path.open("w", encoding="utf-8-sig", newline="") as f:
+                writer = csv.DictWriter(f, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerows(self.step_timings)
+            info(f"Cycle time breakdown saved: {csv_path.name} ({len(self.step_timings)} steps)", tag='RUNNER')
+        except Exception as err:
+            error(f"Failed to export cycle_time.csv: {err}", tag='RUNNER')
+
+    def _run_test_script(self, item_str: str, block: str = "main", step_type: str = "verify"):
         prev_measurements = list(self.ctx.get('_ALL_MEASUREMENTS') or [])
         prev_len = len(prev_measurements)
 
         result = self._execute_script_item(item_str)
         if result is None:
+            self._record_step_timing(block, step_type, item_str, "CRITICAL", 0.0)
             measurements = list(self.ctx.get('_ALL_MEASUREMENTS') or [])
             measurements.append({
                 "script": item_str.split()[0] if item_str.split() else item_str,
@@ -172,6 +203,9 @@ class Runner():
                     "err_code": "CRITICAL",
                 })
                 self.ctx.set('_ALL_MEASUREMENTS', measurements)
+
+        step_status = "PASS" if return_code == 0 else ("FAIL" if return_code == 80 else "CRITICAL")
+        self._record_step_timing(block, step_type, item_str, step_status, float(result.duration or 0.0))
 
         return return_code
 
@@ -287,7 +321,7 @@ class Runner():
         except Exception as db_err:
             error(f"Failed to save record to local SQLite DB: {db_err}", tag='REPORT')
 
-    def _cmd_delay(self, seconds_str: str):
+    def _cmd_delay(self, seconds_str: str, block: str = "main"):
         """
         Handle the delay command natively, supporting floating-point countdown.
         """
@@ -301,30 +335,36 @@ class Runner():
             return
 
         info(f"Start delay: {sec} seconds", tag='RUNNER')
-        
-        fraction = round(sec - math.floor(sec), 4)
-        if fraction > 0:
-            if self._is_stop_requested():
-                warn("Delay interrupted by stop request.", tag='RUNNER')
-                return
-            info(f"Countdown {sec:g} sec...", tag='RUNNER')
-            time.sleep(fraction)
-            remaining = float(math.floor(sec))
-        else:
-            remaining = sec
+        t0 = time.perf_counter()
+        delay_status = "PASS"
+        try:
+            fraction = round(sec - math.floor(sec), 4)
+            if fraction > 0:
+                if self._is_stop_requested():
+                    warn("Delay interrupted by stop request.", tag='RUNNER')
+                    delay_status = "STOP"
+                    return
+                info(f"Countdown {sec:g} sec...", tag='RUNNER')
+                time.sleep(fraction)
+                remaining = float(math.floor(sec))
+            else:
+                remaining = sec
 
-        while remaining >= 1.0:
-            if self._is_stop_requested():
-                warn("Delay interrupted by stop request.", tag='RUNNER')
-                return
+            while remaining >= 1.0:
+                if self._is_stop_requested():
+                    warn("Delay interrupted by stop request.", tag='RUNNER')
+                    delay_status = "STOP"
+                    return
 
-            info(f"Countdown {int(remaining)} sec...", tag='RUNNER')
-            time.sleep(1.0)
-            remaining -= 1.0
+                info(f"Countdown {int(remaining)} sec...", tag='RUNNER')
+                time.sleep(1.0)
+                remaining -= 1.0
 
-        info("Delay finished.", tag='RUNNER')
+            info("Delay finished.", tag='RUNNER')
+        finally:
+            self._record_step_timing(block, "delay", f"delay {seconds_str}", delay_status, time.perf_counter() - t0)
 
-    def _cmd_prompt(self, arg_str: str):
+    def _cmd_prompt(self, arg_str: str, block: str = "main"):
         """
         Handle the prompt command natively, displaying a custom dark-themed GUI dialog.
         """
@@ -371,6 +411,7 @@ class Runner():
             # Display the prompt (this will block until closed)
             show_operator_prompt(image_path=image_path, text_content=text_content, logger=self.logger)
             p_duration = time.time() - p_start
+            self._record_step_timing(block, "prompt", f"prompt {arg_str}", "PASS", p_duration)
 
             if self.station_start_time > 0:
                 self.station_start_time += p_duration
@@ -711,6 +752,7 @@ class Runner():
                 # At the start of each new iteration, reset the state for the current cycle.
                 info(f"Starting Test Cycle {current_cycle} / {self.cycle}", tag='RUNNER')
                 self.critical_error = False
+                self.step_timings = []
 
                 # Reset the context to clear all per-cycle runtime variables.
                 self.ctx.reset()
@@ -738,12 +780,12 @@ class Runner():
                     self.current_item = item[1].strip()
 
                     if prefix == "delay":
-                        self._cmd_delay(item[1].strip())
+                        self._cmd_delay(item[1].strip(), block="main")
                         self.item_index += 1
                         continue
 
                     if prefix == "prompt":
-                        self._cmd_prompt(item[1].strip())
+                        self._cmd_prompt(item[1].strip(), block="main")
                         self.item_index += 1
                         continue
 
@@ -764,7 +806,7 @@ class Runner():
                         continue
 
                     log_banner(f'sapas {self.current_item}')
-                    return_code = self._run_test_script(self.current_item)
+                    return_code = self._run_test_script(self.current_item, block="main", step_type=prefix.lower())
 
                     if self._is_timeout():
                         self.critical_error = True
@@ -814,11 +856,11 @@ class Runner():
                             fail_content = on_fail_item[1].strip()
 
                             if fail_prefix == "delay":
-                                self._cmd_delay(fail_content)
+                                self._cmd_delay(fail_content, block="on_fail")
                             elif fail_prefix == "prompt":
-                                self._cmd_prompt(fail_content)
+                                self._cmd_prompt(fail_content, block="on_fail")
                             else:
-                                return_code = self._run_test_script(fail_content)
+                                return_code = self._run_test_script(fail_content, block="on_fail", step_type=fail_prefix)
 
                             on_fail_idx += 1
 
@@ -858,11 +900,11 @@ class Runner():
                         final_content = final_item[1].strip()
 
                         if final_prefix == "delay":
-                            self._cmd_delay(final_content)
+                            self._cmd_delay(final_content, block="final")
                         elif final_prefix == "prompt":
-                            self._cmd_prompt(final_content)
+                            self._cmd_prompt(final_content, block="final")
                         else:
-                            return_code = self._run_test_script(final_content)
+                            return_code = self._run_test_script(final_content, block="final", step_type=final_prefix)
                             if return_code != 0:
                                 session_has_fail = True
                                 current_err = self.ctx.get('ERROR_CODE')
@@ -876,6 +918,7 @@ class Runner():
                 # End of one cycle
                 current_cycle += 1
                 self._export_execution_snapshot()
+                self._export_cycle_time_csv()
                 if current_cycle <= self.cycle and not self._should_abort_critical() and not is_cycle_fail and not stop_test_flag:
                     # Small delay between cycles for visual feedback and system stabilization
                     time.sleep(1.0)
