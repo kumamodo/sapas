@@ -40,6 +40,10 @@ end
 final
     action power_off.py                                                    # 無論測試 PASS 或 FAIL 皆保證執行的收尾動作
 end
+
+post_run
+    action post_archive.py                                                 # 選用：所有 Log 關檔與 HTML 報告產出後，執行 ZIP 打包／FTP 上傳／本地清理
+end
 ```
 
 ### 流程區塊與關鍵指令：
@@ -48,6 +52,10 @@ end
 - `start ... stop`: 主測試流程區塊。
 - `on_fail ... end`: 失敗診斷與復歸區塊。當主流程中任何 `verify` 失敗時觸發。
 - `final ... end`: 最終保證執行區塊（類似 Python 的 `try...finally`）。無論測試結果為 PASS 還是 FAIL，皆保證在測試週期末尾執行，適合放置關閉電源、設備復位或 Shopfloor 結果上傳等關鍵收尾動作（支援 `action`、`delay`、`prompt`、`if / else / end_if`，不允許使用 `verify`）。
+- `post_run ... end`: 選用的產線歸檔與清理掛鉤區塊（僅支援 `action`）。會在 `Runner` 關閉所有 DUT 日誌檔鎖（`{SN}.log`）並產出獨立 HTML 報告**之後**，於獨立子行程 (`subprocess`) 執行純 Python 腳本，確保 ZIP 打包內容 100% 完整，且在 Windows 下刪除本地 `output/{SN}` 資料夾不會發生鎖檔錯誤（`WinError 32`）。
+  - **觸發守門條件**：`.flow` 未宣告 `post_run` 時完全不啟動（不建立任何檔案或資料夾）；僅於 `cycle == 1` 且最終狀態為 `PASS` 或 `FAIL` 時執行（`STOP`、`CHECK` 及 `cycle > 1` 壓力測試時自動跳過）。
+  - **TUI 顯示與稽核日誌**：TUI 左側顯示於 `POST-RUN ARCHIVE` 區塊（編號 `P01`、`P02`…），支援即時 `RUNNING` → `PASS` / `FAIL` / `SKIP` 狀態與 Live Log 串流，且**絕不改寫**已定案之整機總狀態。輸出過程會自動寫入 `output/_post_run/YYYYMMDD.log`（框架自動保留最新 3 天、不限大小）。
+  - **框架自動注入之環境變數**：`SAPAS_SN`、`SAPAS_TIMESTAMP`、`SAPAS_OUTPUT_DIR`、`SAPAS_SESSION_DIR`、`SAPAS_STATUS`、`SAPAS_RESULT`（`PASS`/`FAIL`）、`SAPAS_PROJECT`、`SAPAS_STATION`、`SAPAS_WORKSPACE`。完整零依賴範例請參考 `example/Alishan/scripts/post_archive.py`。
 
 #### 關鍵指令：
 - `verify`: 失敗時會立即中斷並跳轉至 `on_fail`。
@@ -66,6 +74,8 @@ end
 
 ```text
 output/
+├── _post_run/                                  # 每日 post_run 稽核日誌 (自動保留最新 3 天；僅在有使用 post_run 時建立)
+│   └── YYYYMMDD.log
 ├── sapas_local_{STATION}_{FIXTURE_ID}.db       # 本機 SQLite 站點高速資料庫 (WAL 模式)
 ├── station_summary_{STATION}_{FIXTURE_ID}.html # 互動式全站良率與異常分析總表 (由 sapas summary 產出)
 └── {SN}/

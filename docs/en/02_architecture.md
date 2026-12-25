@@ -40,6 +40,10 @@ end
 final
     action power_off.py                                                    # Guaranteed teardown execution regardless of PASS or FAIL
 end
+
+post_run
+    action post_archive.py                                                 # Optional: ZIP/FTP archive & local cleanup after all logs are closed
+end
 ```
 
 ### Flow Blocks & Key Commands:
@@ -48,6 +52,10 @@ end
 - `start ... stop`: Main test sequence block.
 - `on_fail ... end`: Failure diagnostics and recovery block. Triggered when any `verify` step in the main flow fails.
 - `final ... end`: Guaranteed cleanup block (similar to Python's `try...finally`). Always executes at the end of each test cycle regardless of whether the station run resulted in `PASS` or `FAIL`. Ideal for power shutoff, fixture reset, or Shopfloor result reporting (supports `action`, `delay`, `prompt`, `if / else / end_if`; `verify` is not permitted).
+- `post_run ... end`: Optional post-session archival/cleanup hook (supports `action` only). Executes standalone Python scripts in an isolated subprocess **strictly after** all DUT log handles (`{SN}.log`) are closed and the HTML report is generated — ensuring 100% complete ZIP archives and safe local folder deletion on Windows without file-lock errors (`WinError 32`).
+  - **Execution Guards**: Dormant when omitted (creates no files/folders). Runs only when `cycle == 1` and the finalized verdict is `PASS` or `FAIL` (automatically skipped on `STOP`, `CHECK`, or `cycle > 1`).
+  - **TUI & Audit Log**: Displayed under `POST-RUN ARCHIVE` (`P01`, `P02`...) with live `RUNNING` → `PASS` / `FAIL` / `SKIP` status and live console streaming, without altering the finalized unit verdict. Output is automatically recorded to `output/_post_run/YYYYMMDD.log` (retaining the latest 3 days).
+  - **Injected Environment Variables**: `SAPAS_SN`, `SAPAS_TIMESTAMP`, `SAPAS_OUTPUT_DIR`, `SAPAS_SESSION_DIR`, `SAPAS_STATUS`, `SAPAS_RESULT` (`PASS`/`FAIL`), `SAPAS_PROJECT`, `SAPAS_STATION`, `SAPAS_WORKSPACE`. See `example/Alishan/scripts/post_archive.py` for a zero-dependency template.
 
 #### Key Commands:
 - `verify`: Immediately interrupts and jumps to `on_fail` upon failure.
@@ -66,6 +74,8 @@ After each test cycle completes, all artifacts are automatically archived under 
 
 ```text
 output/
+├── _post_run/                                  # Daily post_run audit logs (auto-keeps latest 3 days; created only when post_run is used)
+│   └── YYYYMMDD.log
 ├── sapas_local_{STATION}_{FIXTURE_ID}.db       # High-speed local SQLite station database (WAL mode)
 ├── station_summary_{STATION}_{FIXTURE_ID}.html # Interactive station yield & failure dashboard (via sapas summary)
 └── {SN}/

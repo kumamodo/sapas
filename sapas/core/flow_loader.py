@@ -1,9 +1,10 @@
 from pathlib import Path
 
-VALID_BLOCK_COMMANDS = {'start', 'stop', 'on_fail', 'final', 'end'}
+VALID_BLOCK_COMMANDS = {'start', 'stop', 'on_fail', 'final', 'post_run', 'end'}
 VALID_MAIN_COMMANDS = {'verify', 'action', 'delay', 'prompt', 'cycle', 'if', 'else', 'end_if'}
 VALID_FAIL_COMMANDS = {'action', 'delay', 'prompt', 'if', 'else', 'end_if'}
 VALID_FINAL_COMMANDS = {'action', 'delay', 'prompt', 'if', 'else', 'end_if'}
+VALID_POST_RUN_COMMANDS = {'action'}
 MAX_IF_NESTING_DEPTH = 2
 
 
@@ -65,11 +66,13 @@ class FlowLoader:
         main_test_list = []
         failure_cleanup_list = []
         final_cleanup_list = []
+        post_run_list = []
         cycle_count = 1
 
         is_inside_main = False
         is_inside_fail = False
         is_inside_final = False
+        is_inside_post_run = False
 
         main_if_stack: list[dict] = []
         fail_if_stack: list[dict] = []
@@ -96,6 +99,7 @@ class FlowLoader:
                     is_inside_main = True
                     is_inside_fail = False
                     is_inside_final = False
+                    is_inside_post_run = False
                     main_if_stack.clear()
                     continue
                 elif command == 'stop':
@@ -106,13 +110,21 @@ class FlowLoader:
                     is_inside_fail = True
                     is_inside_main = False
                     is_inside_final = False
+                    is_inside_post_run = False
                     fail_if_stack.clear()
                     continue
                 elif command == 'final':
                     is_inside_final = True
                     is_inside_main = False
                     is_inside_fail = False
+                    is_inside_post_run = False
                     final_if_stack.clear()
+                    continue
+                elif command == 'post_run':
+                    is_inside_post_run = True
+                    is_inside_main = False
+                    is_inside_fail = False
+                    is_inside_final = False
                     continue
                 elif command == 'end':
                     if is_inside_fail:
@@ -121,6 +133,8 @@ class FlowLoader:
                     elif is_inside_final:
                         _check_unclosed_if(final_if_stack, line_num, seq_path.name, 'end')
                         is_inside_final = False
+                    elif is_inside_post_run:
+                        is_inside_post_run = False
                     continue
 
                 if is_inside_main:
@@ -180,9 +194,25 @@ class FlowLoader:
 
                     final_cleanup_list.append([command, ' '.join(arguments)])
 
+                elif is_inside_post_run:
+                    if command == 'verify':
+                        raise ValueError(
+                            f"[Flow Error] {seq_path.name} (Line {line_num}): 'verify' is not allowed inside the post_run block. "
+                            f"Use 'action' for post-run archival or cleanup scripts."
+                        )
+
+                    if command not in VALID_POST_RUN_COMMANDS:
+                        valid_list = ', '.join(sorted(VALID_POST_RUN_COMMANDS))
+                        raise ValueError(
+                            f"[Flow Error] {seq_path.name} (Line {line_num}): Unknown command '{command}' in post_run block. "
+                            f"Supported commands in post_run block: {valid_list}"
+                        )
+
+                    post_run_list.append([command, ' '.join(arguments)])
+
                 else:
                     raise ValueError(
-                        f"[Flow Error] {seq_path.name} (Line {line_num}): Command '{command}' is outside of 'start...stop', 'on_fail...end', or 'final...end' block."
+                        f"[Flow Error] {seq_path.name} (Line {line_num}): Command '{command}' is outside of 'start...stop', 'on_fail...end', 'final...end', or 'post_run...end' block."
                     )
 
         if is_inside_main:
@@ -191,5 +221,7 @@ class FlowLoader:
             raise ValueError(f"[Flow Error] {seq_path.name}: Block 'on_fail' was never closed with 'end'.")
         if is_inside_final:
             raise ValueError(f"[Flow Error] {seq_path.name}: Block 'final' was never closed with 'end'.")
+        if is_inside_post_run:
+            raise ValueError(f"[Flow Error] {seq_path.name}: Block 'post_run' was never closed with 'end'.")
 
-        return cycle_count, main_test_list, failure_cleanup_list, final_cleanup_list
+        return cycle_count, main_test_list, failure_cleanup_list, final_cleanup_list, post_run_list

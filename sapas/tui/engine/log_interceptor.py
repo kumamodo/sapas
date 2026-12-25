@@ -19,6 +19,9 @@ class LogInterceptor:
         on_fail_finish=None,
         on_final_start=None,
         on_final_finish=None,
+        on_post_run_start=None,
+        on_post_run_finish=None,
+        on_post_run_skip=None,
     ) -> None:
         self.on_cycle_start = on_cycle_start
         self.on_step_start = on_step_start
@@ -33,6 +36,9 @@ class LogInterceptor:
         self.on_fail_finish = on_fail_finish
         self.on_final_start = on_final_start
         self.on_final_finish = on_final_finish
+        self.on_post_run_start = on_post_run_start
+        self.on_post_run_finish = on_post_run_finish
+        self.on_post_run_skip = on_post_run_skip
 
     def feed_line(self, message: str) -> None:
         """Parses a log line and fires appropriate callbacks if matches are found."""
@@ -58,6 +64,25 @@ class LogInterceptor:
         if "FINAL block finished" in message:
             if self.on_final_finish:
                 self.on_final_finish()
+            return
+
+        # Detect post_run block start
+        if "Execute items in the POST_RUN block." in message:
+            if self.on_post_run_start:
+                self.on_post_run_start()
+            return
+
+        # Detect post_run block finish
+        if "POST_RUN block finished" in message:
+            if self.on_post_run_finish:
+                self.on_post_run_finish()
+            return
+
+        # Detect post_run block skip
+        post_skip_match = re.search(r"Skipping POST_RUN block\s*\((.+?)\)", message)
+        if post_skip_match:
+            if self.on_post_run_skip:
+                self.on_post_run_skip(post_skip_match.group(1).strip())
             return
 
         # Detect starting test cycle to reset item status

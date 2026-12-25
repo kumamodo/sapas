@@ -1,3 +1,4 @@
+import os
 import csv
 import sys
 import time
@@ -8,9 +9,10 @@ import shutil
 import logging
 import argparse
 import contextlib
+import subprocess
 
 from argparse import Namespace
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from sapas.core.flow_loader import FlowLoader
 from sapas.modules.message import Message
@@ -41,6 +43,8 @@ class Runner():
         self.station_timeout = 0.0
         self._timeout_logged = False
         self._if_branch_stack: list[dict] = []
+        self.cycle = 1
+        self.post_run_list: list = []
 
     def _is_timeout(self) -> bool:
         if self.station_timeout > 0 and self.station_start_time > 0:
@@ -723,7 +727,7 @@ class Runner():
             session_has_fail = False
             self.item_index = 0
             flow = FlowLoader()
-            self.cycle, self.test_item_list, self.on_fail_list, self.final_list = flow.load_flow(flow_file_path=station_flow_file_path)
+            self.cycle, self.test_item_list, self.on_fail_list, self.final_list, self.post_run_list = flow.load_flow(flow_file_path=station_flow_file_path)
             
             if not self.test_item_list:
                 error('NO test items assigned, stopping...', tag='RUNNER')
@@ -743,6 +747,11 @@ class Runner():
             if self.final_list:
                 info('[Final Flow:]:', tag='RUNNER')
                 for idx, item in enumerate(self.final_list, 1):
+                    info(f'  {idx:02d}. {item}', tag='RUNNER')
+
+            if self.post_run_list:
+                info('[Post-Run Flow:]:', tag='RUNNER')
+                for idx, item in enumerate(self.post_run_list, 1):
                     info(f'  {idx:02d}. {item}', tag='RUNNER')
 
             while current_cycle <= self.cycle and not self._should_abort_critical() and not is_cycle_fail and not stop_test_flag:
@@ -956,3 +965,135 @@ class Runner():
             # Generate Standalone HTML Report for this test session
             final_status = self.ctx.get('ERROR_CODE') or "UNKNOWN"
             self._generate_html_report_artifact(final_status)
+
+            # Execute Post-Run archival/cleanup hooks strictly after all file handles are closed
+            self._execute_post_run_block(final_status)
+
+    def _cleanup_old_post_run_logs(self, post_run_dir: Path, keep_days: int = 3) -> None:
+        """Deletes daily post-run audit logs older than the latest `keep_days` calendar days."""
+        cutoff_date = datetime.now().date() - timedelta(days=max(keep_days - 1, 0))
+        for log_file in post_run_dir.glob("*.log"):
+            try:
+                file_date = datetime.strptime(log_file.stem, "%Y%m%d").date()
+            except ValueError:
+                continue
+            if file_date < cutoff_date:
+                try:
+                    log_file.unlink()
+                except OSError:
+                    pass
+
+    def _execute_post_run_block(self, final_status: str) -> None:
+        """
+        Runs optional `post_run` scripts in isolated subprocesses after Runner has closed
+        all DUT log handles and generated the HTML report.
+
+        Guards:
+        - Dormant when `.flow` defines no `post_run` items (creates no files/folders).
+        - Skipped when `cycle > 1` (stress/stability runs keep local logs intact).
+        - Skipped when final status is STOP, CHECK, or UNKNOWN.
+        - Never mutates the finalized unit status (`ERROR_CODE`).
+        """
+        post_run_list = getattr(self, 'post_run_list', None)
+        if not post_run_list:
+            return
+
+        if getattr(self, 'cycle', 1) > 1:
+            info('Skipping POST_RUN block (cycle > 1).', tag='RUNNER')
+            return
+
+        status_upper = str(final_status or "").strip().upper()
+        if status_upper in ("STOP", "CHECK", "UNKNOWN", "") or self._is_stop_requested():
+            info(f'Skipping POST_RUN block (status={status_upper or "UNKNOWN"}).', tag='RUNNER')
+            return
+
+        post_run_log_dir = self.output_root / "_post_run"
+        post_run_log_dir.mkdir(parents=True, exist_ok=True)
+        self._cleanup_old_post_run_logs(post_run_log_dir, keep_days=3)
+
+        audit_log_path = post_run_log_dir / f"{datetime.now().strftime('%Y%m%d')}.log"
+
+        def write_audit(fh, msg: str) -> None:
+            ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            fh.write(f"{ts} [{self.serialNumber}] {msg}\n")
+            fh.flush()
+
+        log_banner('Execute items in the POST_RUN block.')
+
+        with audit_log_path.open("a", encoding="utf-8") as audit_fh:
+            write_audit(
+                audit_fh,
+                f"=== POST_RUN START (status={final_status}, project={self.project_name}, station={self.station_name}) ===",
+            )
+
+            for _, raw_content in post_run_list:
+                item_content = raw_content.strip()
+                if not item_content:
+                    continue
+
+                log_banner(f'sapas {item_content}')
+                write_audit(audit_fh, f"--- Running: {item_content} ---")
+                start_ts = time.time()
+
+                parts = shlex.split(item_content)
+                script_name = parts[0]
+                script_args = parts[1:]
+
+                script_path = resolve_user_script(
+                    script_name, self.project_name, workspace_root=self.workspace_root
+                )
+                if script_path is None:
+                    err_msg = f"Post-run script not found: {item_content}"
+                    error(err_msg, tag='RUNNER')
+                    write_audit(audit_fh, f"[ERROR] {err_msg}")
+                    _log('RUNNER', f"[Item]: {item_content} | code=-1 | time=0.00 sec")
+                    continue
+
+                child_env = os.environ.copy()
+                child_env.update({
+                    "PYTHONUNBUFFERED": "1",
+                    "PYTHONIOENCODING": "utf-8",
+                    "SAPAS_SN": str(self.serialNumber),
+                    "SAPAS_TIMESTAMP": str(self.timeStamp),
+                    "SAPAS_OUTPUT_DIR": str(self.main_log_path),
+                    "SAPAS_SESSION_DIR": str(self.time_stamp_folder),
+                    "SAPAS_STATUS": str(final_status),
+                    "SAPAS_RESULT": "PASS" if status_upper == "PASS" else "FAIL",
+                    "SAPAS_PROJECT": str(self.project_name or ""),
+                    "SAPAS_STATION": str(self.station_name or ""),
+                    "SAPAS_WORKSPACE": str(self.workspace_root),
+                })
+
+                return_code = -1
+                try:
+                    proc = subprocess.Popen(
+                        [sys.executable, str(script_path), *script_args],
+                        cwd=str(self.workspace_root),
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        env=child_env,
+                    )
+                    if proc.stdout is not None:
+                        for raw_line in proc.stdout:
+                            line_clean = raw_line.rstrip("\r\n")
+                            if line_clean:
+                                info(line_clean, tag='POST')
+                                write_audit(audit_fh, line_clean)
+                    return_code = proc.wait()
+                except Exception as exc:
+                    err_msg = f"Post-run execution failed ({item_content}): {exc}"
+                    error(err_msg, tag='RUNNER')
+                    write_audit(audit_fh, f"[ERROR] {err_msg}")
+                    return_code = -1
+
+                elapsed = time.time() - start_ts
+                summary_line = f"[Item]: {item_content} | code={return_code} | time={elapsed:.2f} sec"
+                _log('RUNNER', summary_line)
+                write_audit(audit_fh, summary_line)
+
+            write_audit(audit_fh, "=== POST_RUN FINISHED ===")
+
+        info('POST_RUN block finished.', tag='RUNNER')

@@ -16,6 +16,10 @@
 # - final:   A guaranteed teardown block that always executes at the end of each
 #            cycle, regardless of whether the test result is PASS or FAIL. Ideal
 #            for power-off, fixture reset, or shopfloor result reporting.
+# - post_run: Executes standalone Python scripts in an isolated subprocess AFTER
+#             all DUT log handles are closed and the HTML report is generated
+#             (runs only when cycle == 1 and final status is PASS or FAIL).
+#             Ideal for ZIP archival, FTP upload, and safe local folder cleanup.
 # ==============================================================================
 
 start function
@@ -80,4 +84,9 @@ end
 final                                                       # Always executed at cycle end regardless of PASS or FAIL
     action shopfloor_report.py                              # Guaranteed shopfloor/MES reporting on both PASS and FAIL
     # action psu_controller.py --state off                  # Example: Safely power down DUT/fixture
+end
+
+# --- Post-Run Archive & Cleanup ---
+post_run                                                    # Runs after all logs are closed & HTML report is generated
+    action post_archive.py                                  # Pack output/<SN> to output/_archive/<SN>.zip (add --delete-local to clean up)
 end

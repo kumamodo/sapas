@@ -46,6 +46,11 @@ Create a `.flow` file in the `flows/` directory. It is recommended that the file
   final
       action power_off.py
   end
+
+  # Optional: ZIP archival, FTP upload, and safe local folder cleanup after all logs close
+  post_run
+      action post_archive.py
+  end
   ```
 
 ### Step 3: Prepare Test Scripts (Scripts)

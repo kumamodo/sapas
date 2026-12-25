@@ -86,10 +86,12 @@ class SapasDashboard(App[None]):
         self.test_steps: list[TestStep] = []
         self.on_fail_steps: list[TestStep] = []
         self.final_steps: list[TestStep] = []
+        self.post_run_steps: list[TestStep] = []
         self.step_index_by_runner_index: dict[str, str] = {}
         self.pending_step_ids_by_item: dict[str, list[str]] = {}
         self.pending_on_fail_ids_by_item: dict[str, list[str]] = {}
         self.pending_final_ids_by_item: dict[str, list[str]] = {}
+        self.pending_post_run_ids_by_item: dict[str, list[str]] = {}
         self.step_status: dict[str, str] = {}
         self.running_step_key: str | None = None
         self.started_at: datetime | None = None
@@ -104,6 +106,7 @@ class SapasDashboard(App[None]):
         self._previous_sigint_handler = None
         self.is_in_fail_block = False
         self.is_in_final_block = False
+        self.is_in_post_run_block = False
         self.has_failed_in_cycle = False
         self._sigint_pending = False
         self._sf_blink_counter = 2
@@ -129,6 +132,9 @@ class SapasDashboard(App[None]):
             on_fail_finish=self._handle_fail_finish,
             on_final_start=self._handle_final_start,
             on_final_finish=self._handle_final_finish,
+            on_post_run_start=self._handle_post_run_start,
+            on_post_run_finish=self._handle_post_run_finish,
+            on_post_run_skip=self._handle_post_run_skip,
         )
 
     def _handle_context_created(self, context) -> None:
@@ -160,6 +166,7 @@ class SapasDashboard(App[None]):
     def _handle_cycle_start(self, current_cycle: int, total_cycles: int) -> None:
         self.is_in_fail_block = False
         self.is_in_final_block = False
+        self.is_in_post_run_block = False
         self.has_failed_in_cycle = False
         self.current_cycle = current_cycle
         self.total_cycles = total_cycles
@@ -203,10 +210,35 @@ class SapasDashboard(App[None]):
         self.is_in_final_block = False
         self.running_step_key = None
 
+    def _handle_post_run_start(self) -> None:
+        if self.stop_requested:
+            return
+        self.is_in_post_run_block = True
+        self.running_step_key = None
+        self.rebuild_post_run_indexes()
+
+    def _handle_post_run_finish(self) -> None:
+        self.is_in_post_run_block = False
+        self.running_step_key = None
+
+    def _handle_post_run_skip(self, reason: str = "") -> None:
+        self.is_in_post_run_block = False
+        try:
+            table = self.query_one("#items-table", StepsTable)
+        except Exception:
+            table = None
+        for step in self.post_run_steps:
+            if self.step_status.get(step.row_key) == "PENDING":
+                self.set_step_status(step.row_key, "SKIP")
+                if table:
+                    table.set_skip_reason(step.row_key, f"Post-run skipped ({reason})" if reason else "Post-run skipped")
+
     def _handle_step_start(self, item_name: str) -> None:
         if self.is_debug_mode or self.stop_requested:
             return
-        if self.is_in_final_block:
+        if self.is_in_post_run_block:
+            row_key = self.pop_next_pending_post_run_step(item_name)
+        elif self.is_in_final_block:
             row_key = self.pop_next_pending_final_step(item_name)
             if not row_key:
                 row_key = self.pop_next_pending_step(item_name)
@@ -265,7 +297,9 @@ class SapasDashboard(App[None]):
     def _handle_step_result(self, item: str, return_code: int) -> None:
         if self.is_debug_mode:
             return
-        if self.is_in_final_block:
+        if self.is_in_post_run_block:
+            row_key = self.running_step_key or self.pop_next_pending_post_run_step(item)
+        elif self.is_in_final_block:
             row_key = self.running_step_key or self.pop_next_pending_final_step(item)
             if not row_key:
                 row_key = self.running_step_key or self.pop_next_pending_step(item)
@@ -327,7 +361,7 @@ class SapasDashboard(App[None]):
     def _update_step_detail_bar(self, row_key: str) -> None:
         """Updates the persistent detail bar at the bottom of the items panel with step info."""
         try:
-            step = next((s for s in self.test_steps + self.on_fail_steps + self.final_steps if s.row_key == row_key), None)
+            step = next((s for s in self.test_steps + self.on_fail_steps + self.final_steps + self.post_run_steps if s.row_key == row_key), None)
             if not step:
                 return
 
@@ -664,7 +698,7 @@ class SapasDashboard(App[None]):
             return
 
         # Extract and map executable step identifiers
-        self.test_steps, self.total_cycles, self.on_fail_steps, self.final_steps = self.load_station_steps()
+        self.test_steps, self.total_cycles, self.on_fail_steps, self.final_steps, self.post_run_steps = self.load_station_steps()
         self.current_cycle = 1
         
         self.update_info_display()
@@ -748,12 +782,13 @@ class SapasDashboard(App[None]):
             if matches:
                 flow_path = matches[0]
 
-        cycle_count, flow_items, failure_cleanup_items, final_cleanup_items = FlowLoader().load_flow(str(flow_path))
+        cycle_count, flow_items, failure_cleanup_items, final_cleanup_items, post_run_items = FlowLoader().load_flow(str(flow_path))
         self.resolved_flow_path = flow_path
         steps = parse_flow_tree(flow_items, is_on_fail=False)
         on_fail_steps = parse_flow_tree(failure_cleanup_items, is_on_fail=True, prefix_code="F")
         final_steps = parse_flow_tree(final_cleanup_items, is_on_fail=False, prefix_code="E")
-        return steps, cycle_count, on_fail_steps, final_steps
+        post_run_steps = parse_flow_tree(post_run_items, is_on_fail=False, prefix_code="P")
+        return steps, cycle_count, on_fail_steps, final_steps, post_run_steps
 
     def on_resize(self, event: Resize) -> None:
         """Handles screen resizing callbacks dynamically."""
@@ -988,10 +1023,10 @@ class SapasDashboard(App[None]):
             return
 
         row_key = table.ordered_rows[cursor_row].key.value
-        all_steps = self.test_steps + self.on_fail_steps + self.final_steps
+        all_steps = self.test_steps + self.on_fail_steps + self.final_steps + self.post_run_steps
         step = next((s for s in all_steps if s.row_key == row_key), None)
         if not step:
-            if row_key in ("on_fail_separator", "final_separator"):
+            if row_key in ("on_fail_separator", "final_separator", "post_run_separator"):
                 self.write_terminal_log("[WARN] Section separator headers cannot be run.", "bold yellow")
             else:
                 self.write_terminal_log(f"[WARN] Step not found for row {row_key}.", "bold yellow")
@@ -1028,7 +1063,7 @@ class SapasDashboard(App[None]):
         cursor_row = table.cursor_row
         selected_step = None
         selected_section = None
-        all_steps = self.test_steps + self.on_fail_steps + self.final_steps
+        all_steps = self.test_steps + self.on_fail_steps + self.final_steps + self.post_run_steps
         if cursor_row is not None and 0 <= cursor_row < len(table.ordered_rows):
             row_key = table.ordered_rows[cursor_row].key.value
             selected_step = next((s for s in all_steps if s.row_key == row_key), None)
@@ -1037,6 +1072,8 @@ class SapasDashboard(App[None]):
                     selected_section = "on_fail"
                 elif row_key == "final_separator":
                     selected_section = "final"
+                elif row_key == "post_run_separator":
+                    selected_section = "post_run"
 
         self.push_screen(
             MicroEditorScreen(
@@ -1090,16 +1127,17 @@ class SapasDashboard(App[None]):
         """Re-parses the active flow file from disk and live hot-reloads the test items table."""
         try:
             # 1. Reload flow steps from disk
-            steps, cycle_count, on_fail_steps, final_steps = self.load_station_steps()
+            steps, cycle_count, on_fail_steps, final_steps, post_run_steps = self.load_station_steps()
             self.test_steps = steps
             self.total_cycles = cycle_count
             self.on_fail_steps = on_fail_steps
             self.final_steps = final_steps
+            self.post_run_steps = post_run_steps
             self.rebuild_step_indexes()
 
             # 2. Synchronize step_status: preserve status for matching row_keys, initialize new ones
             new_step_status = {}
-            for step in self.test_steps + self.on_fail_steps + self.final_steps:
+            for step in self.test_steps + self.on_fail_steps + self.final_steps + self.post_run_steps:
                 new_step_status[step.row_key] = self.step_status.get(step.row_key, get_default_step_status(step))
             self.step_status = new_step_status
 
@@ -1110,6 +1148,7 @@ class SapasDashboard(App[None]):
                 self.step_status,
                 on_fail_steps=self.on_fail_steps,
                 final_steps=self.final_steps,
+                post_run_steps=self.post_run_steps,
                 is_fail_active=self.is_in_fail_block,
             )
 
@@ -1182,11 +1221,12 @@ class SapasDashboard(App[None]):
         self.stop_requested = False
         self.is_in_fail_block = False
         self.is_in_final_block = False
+        self.is_in_post_run_block = False
         self.has_failed_in_cycle = False
         self.rebuild_step_indexes()
         self.step_status = {
             step.row_key: get_default_step_status(step)
-            for step in self.test_steps + self.on_fail_steps + self.final_steps
+            for step in self.test_steps + self.on_fail_steps + self.final_steps + self.post_run_steps
         }
         try:
             table = self.query_one("#items-table", StepsTable)
@@ -1236,6 +1276,7 @@ class SapasDashboard(App[None]):
             self.step_status,
             on_fail_steps=self.on_fail_steps,
             final_steps=self.final_steps,
+            post_run_steps=self.post_run_steps,
             is_fail_active=self.is_in_fail_block,
         )
 
@@ -1248,6 +1289,7 @@ class SapasDashboard(App[None]):
             self.step_status,
             on_fail_steps=self.on_fail_steps,
             final_steps=self.final_steps,
+            post_run_steps=self.post_run_steps,
         )
         if getattr(self, "currently_highlighted_row_key", None) == row_key:
             self._update_step_detail_bar(row_key)
@@ -1274,6 +1316,7 @@ class SapasDashboard(App[None]):
                 self.pending_step_ids_by_item.setdefault(key, []).append(step.item_id)
         self.rebuild_on_fail_indexes()
         self.rebuild_final_indexes()
+        self.rebuild_post_run_indexes()
 
     def rebuild_on_fail_indexes(self) -> None:
         """Build lookup maps for the on_fail cleanup steps."""
@@ -1292,6 +1335,15 @@ class SapasDashboard(App[None]):
                 continue
             for key in self.item_lookup_keys(step.flow_item):
                 self.pending_final_ids_by_item.setdefault(key, []).append(step.item_id)
+
+    def rebuild_post_run_indexes(self) -> None:
+        """Build lookup maps for the post_run archival/cleanup steps."""
+        self.pending_post_run_ids_by_item = {}
+        for step in self.post_run_steps:
+            if step.is_condition:
+                continue
+            for key in self.item_lookup_keys(step.flow_item):
+                self.pending_post_run_ids_by_item.setdefault(key, []).append(step.item_id)
 
     def pop_next_pending_step(self, item: str) -> str | None:
         """Returns the next pending row for repeated flow items while preserving execution order."""
@@ -1317,6 +1369,16 @@ class SapasDashboard(App[None]):
         """Returns the next pending row for final cleanup steps while preserving execution order."""
         for key in self.item_lookup_keys(item):
             candidates = self.pending_final_ids_by_item.get(key, [])
+            while candidates:
+                row_key = candidates.pop(0)
+                if self.step_status.get(row_key) == "PENDING":
+                    return row_key
+        return None
+
+    def pop_next_pending_post_run_step(self, item: str) -> str | None:
+        """Returns the next pending row for post_run archival steps while preserving execution order."""
+        for key in self.item_lookup_keys(item):
+            candidates = self.pending_post_run_ids_by_item.get(key, [])
             while candidates:
                 row_key = candidates.pop(0)
                 if self.step_status.get(row_key) == "PENDING":
@@ -1355,11 +1417,12 @@ class SapasDashboard(App[None]):
         self.running_step_key = None
         self.is_in_fail_block = False
         self.is_in_final_block = False
+        self.is_in_post_run_block = False
         self.has_failed_in_cycle = False
         self.rebuild_step_indexes()
         self.step_status = {
             step.row_key: get_default_step_status(step)
-            for step in self.test_steps + self.on_fail_steps + self.final_steps
+            for step in self.test_steps + self.on_fail_steps + self.final_steps + self.post_run_steps
         }
         try:
             table = self.query_one("#items-table", StepsTable)
@@ -1697,7 +1760,7 @@ class SapasDashboard(App[None]):
         elif final_status == "STOP":
             self.set_error_code(str(error_code or "STOP"), "fail")
             self.set_result_banner("FAIL")
-            for step in self.test_steps + self.on_fail_steps + self.final_steps:
+            for step in self.test_steps + self.on_fail_steps + self.final_steps + self.post_run_steps:
                 if self.step_status.get(step.row_key) == "RUNNING":
                     self.set_step_status(step.row_key, "STOP")
         elif final_status == "CHECK":

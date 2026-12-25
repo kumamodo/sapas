@@ -75,7 +75,7 @@ class MicroEditorScreen(ModalScreen[None]):
 
         # Check if selected step is a Flow Control Directive (IF, END_IF, DELAY, PROMPT, CYCLE) or Section Header
         self.is_flow_directive = False
-        if self.selected_section in ("on_fail", "final"):
+        if self.selected_section in ("on_fail", "final", "post_run"):
             self.is_flow_directive = True
         elif self.selected_step:
             cmd = (self.selected_step.command or "").strip().lower()
@@ -169,6 +169,16 @@ class MicroEditorScreen(ModalScreen[None]):
                         f"# -> Sapas has automatically opened [F2] {flow_title} at the 'final' block.\n"
                         "# ==========================================================================\n"
                     )
+                elif self.selected_section == "post_run":
+                    content = (
+                        "# ==========================================================================\n"
+                        "# [SECTION] POST-RUN ARCHIVE\n"
+                        "# This block executes in an isolated subprocess AFTER all DUT logs are closed\n"
+                        "# and the HTML report is generated (only when cycle == 1 and status is PASS/FAIL).\n"
+                        "#\n"
+                        f"# -> Sapas has automatically opened [F2] {flow_title} at the 'post_run' block.\n"
+                        "# ==========================================================================\n"
+                    )
                 else:
                     step_name = self.selected_step.item_label.strip() if self.selected_step else "Flow Directive"
                     content = (
@@ -219,6 +229,12 @@ class MicroEditorScreen(ModalScreen[None]):
                     if not line_str.startswith("#") and line_str.lower().startswith("final"):
                         self.initial_cursor_line = line_no
                         break
+            elif self.selected_section == "post_run":
+                for line_no, raw_line in enumerate(flow_lines):
+                    line_str = raw_line.strip()
+                    if not line_str.startswith("#") and line_str.lower().startswith("post_run"):
+                        self.initial_cursor_line = line_no
+                        break
             elif self.selected_step:
                 cond_target = (self.selected_step.condition or self.selected_step.flow_item or "").strip()
                 cmd_target = (self.selected_step.command or "").strip().lower()
@@ -229,12 +245,16 @@ class MicroEditorScreen(ModalScreen[None]):
 
                 on_fail_line = next((i for i, l in enumerate(flow_lines) if not l.strip().startswith("#") and l.strip().lower().startswith("on_fail")), None)
                 final_line = next((i for i, l in enumerate(flow_lines) if not l.strip().startswith("#") and l.strip().lower().startswith("final")), None)
+                post_run_line = next((i for i, l in enumerate(flow_lines) if not l.strip().startswith("#") and l.strip().lower().startswith("post_run")), None)
 
                 if prefix_code == "F" and on_fail_line is not None:
                     start_scan = on_fail_line
-                    end_scan = final_line if final_line is not None and final_line > on_fail_line else len(flow_lines)
+                    end_scan = final_line if final_line is not None and final_line > on_fail_line else (post_run_line if post_run_line is not None and post_run_line > on_fail_line else len(flow_lines))
                 elif prefix_code == "E" and final_line is not None:
                     start_scan = final_line
+                    end_scan = post_run_line if post_run_line is not None and post_run_line > final_line else len(flow_lines)
+                elif prefix_code == "P" and post_run_line is not None:
+                    start_scan = post_run_line
                 elif on_fail_line is not None:
                     end_scan = on_fail_line
 
@@ -279,6 +299,8 @@ class MicroEditorScreen(ModalScreen[None]):
             step_label = "Section: [ON-FAIL] On-Fail Diagnostics"
         elif self.selected_section == "final":
             step_label = "Section: [FINAL] Final Cleanup"
+        elif self.selected_section == "post_run":
+            step_label = "Section: [POST-RUN] Post-Run Archive"
         else:
             step_label = "General Diagnosis"
         active_tab = self.tabs[self.active_tab_index]
@@ -478,7 +500,12 @@ class MicroEditorScreen(ModalScreen[None]):
                     feedback.styles.color = "yellow"
                 else:
                     if hasattr(self.app, "test_steps"):
-                        all_reloaded = getattr(self.app, "test_steps", []) + getattr(self.app, "on_fail_steps", []) + getattr(self.app, "final_steps", [])
+                        all_reloaded = (
+                            getattr(self.app, "test_steps", [])
+                            + getattr(self.app, "on_fail_steps", [])
+                            + getattr(self.app, "final_steps", [])
+                            + getattr(self.app, "post_run_steps", [])
+                        )
                         self.test_steps = all_reloaded or self.test_steps
                     feedback.update("✓ Saved & Flow steps hot-reloaded into table!")
                     feedback.styles.color = "green"

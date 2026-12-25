@@ -37,6 +37,7 @@ class StepsTable(DataTable):
         step_status: dict[str, str],
         on_fail_steps: list[TestStep] | None = None,
         final_steps: list[TestStep] | None = None,
+        post_run_steps: list[TestStep] | None = None,
         is_fail_active: bool = False,
     ) -> None:
         from rich.text import Text
@@ -71,6 +72,18 @@ class StepsTable(DataTable):
                 status = step_status.get(step.row_key, get_default_step_status(step))
                 self.add_row(step.item_id, format_status(status), label, key=step.row_key)
 
+        if post_run_steps:
+            sep_style = "dim cyan"
+            sep_id = Text("───", style=sep_style)
+            sep_status = Text("───────", style=sep_style)
+            sep_label = Text("─── POST-RUN ARCHIVE ───", style=sep_style)
+            self.add_row(sep_id, sep_status, sep_label, key="post_run_separator")
+
+            for step in post_run_steps:
+                label = step.item_label
+                status = step_status.get(step.row_key, get_default_step_status(step))
+                self.add_row(step.item_id, format_status(status), label, key=step.row_key)
+
     def highlight_on_fail_separator(self) -> None:
         """Highlights the ON-FAIL header in bold red when failure block is activated."""
         if "on_fail_separator" in self.rows:
@@ -95,6 +108,7 @@ class StepsTable(DataTable):
         step_status: dict[str, str],
         on_fail_steps: list[TestStep] | None = None,
         final_steps: list[TestStep] | None = None,
+        post_run_steps: list[TestStep] | None = None,
     ) -> None:
         """Updates internal dictionary keys and triggers state re-renders for test list cells."""
         step_status[row_key] = status
@@ -111,7 +125,7 @@ class StepsTable(DataTable):
                         pass
             else:
                 # Row not found, trigger full refresh
-                self.render_steps(test_steps, step_status, on_fail_steps=on_fail_steps, final_steps=final_steps)
+                self.render_steps(test_steps, step_status, on_fail_steps=on_fail_steps, final_steps=final_steps, post_run_steps=post_run_steps)
         except Exception:
             # Catch-all fallback to ensure the UI continues to function
-            self.render_steps(test_steps, step_status, on_fail_steps=on_fail_steps, final_steps=final_steps)
+            self.render_steps(test_steps, step_status, on_fail_steps=on_fail_steps, final_steps=final_steps, post_run_steps=post_run_steps)

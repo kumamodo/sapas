@@ -46,6 +46,11 @@
   final
       action power_off.py
   end
+
+  # 選用：所有日誌關檔與 HTML 報表產出後，執行打包歸檔、FTP 上傳與安全清理本地資料夾
+  post_run
+      action post_archive.py
+  end
   ```
 
 ### 第三步：準備測試腳本 (Scripts)
