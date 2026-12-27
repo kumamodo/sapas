@@ -291,6 +291,28 @@ class PingDemo(sapas.ActionItem):
             sapas.error("DUT 開機超時！")
 ```
 
+### 內建操作員提示視窗 (`sapas.prompt`)
+
+除了在 `.flow` 裡使用 `prompt` 指令外，測試腳本亦可依條件直接在程式碼內彈出暗色調提示視窗：
+
+- **`sapas.prompt(text=None, show=None, pin=None)`**：
+  - `text`：顯示給操作員的指示文字。
+  - `show`：圖片檔名（自動從 `<project>/prompt_pictures/` 尋找）或完整圖片路徑。
+  - `pin`：選用解除碼（任意字串）。設定後視窗會切換為警示紅鎖定樣式、隱藏關閉鈕、停用空白鍵與 `Alt+F4`，必須輸入正確 PIN 才會放行（適合保留 FAIL 現場等待 RD 檢查）。
+
+```python
+import sapas
+
+# 一般操作員提示
+sapas.prompt(text="請插入 USB 隨身碟", show="usb_disk.png")
+
+# PIN 鎖定提示（防止 OP 誤按空白鍵清掉 FAIL 現場）
+sapas.prompt(
+    text="測試 FAIL！已保留現場（未斷電、未抬治具），請聯絡 RD 到場檢視。",
+    pin=sapas.var.get("RD_UNLOCK_PIN", "RD2026"),
+)
+```
+
 ---
 
 ## 10. 自定義參數與存取 (@sapas.param 與 sapas.args)

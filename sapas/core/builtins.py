@@ -3,10 +3,12 @@ import math
 import socket
 import subprocess
 import platform
+from pathlib import Path
 from typing import Optional, Union
 
 from sapas.modules.log import info, warn, error
 from sapas.runtime.runtime import ctx
+from sapas.core.prompt import show_operator_prompt
 
 
 def sleep(seconds: float | int) -> None:
@@ -158,3 +160,48 @@ def ping(
     if log_output:
         error(f"Timeout waiting for {target} to come online after {timeout:g}s", tag='PING')
     return False
+
+
+def prompt(
+    text: Optional[str] = None,
+    show: Optional[Union[str, Path]] = None,
+    pin: Optional[str] = None,
+) -> None:
+    """
+    Displays the Sapas dark-themed operator prompt dialog directly from user test scripts.
+
+    Args:
+        text (str, optional): Instruction text displayed in the dialog.
+        show (str | Path, optional): Image filename under `<project>/prompt_pictures/`
+            or a direct path to an image file.
+        pin (str, optional): If provided, locks the dialog (disables Space/close/Alt+F4)
+            and requires entering the matching PIN to unlock and continue.
+    """
+    image_path: Optional[Path] = None
+    if show is not None and str(show).strip():
+        candidate = Path(show)
+        if candidate.is_file():
+            image_path = candidate
+        else:
+            try:
+                workspace_root = ctx.get("WORKSPACE_ROOT")
+                project_name = ctx.get("PROJECT_NAME")
+                if workspace_root and project_name:
+                    image_path = Path(workspace_root) / str(project_name) / "prompt_pictures" / str(show)
+                else:
+                    image_path = candidate
+            except Exception:
+                image_path = candidate
+
+    logger = None
+    try:
+        logger = ctx.get("RUNNER_LOGGER")
+    except Exception:
+        logger = None
+
+    lock_note = ", PIN Locked: True" if (pin is not None and str(pin).strip()) else ""
+    info(
+        f"Operator Prompt triggered. Text: '{text or ''}', Image: '{image_path.name if image_path else ''}'{lock_note}",
+        tag='PROMPT',
+    )
+    show_operator_prompt(image_path=image_path, text_content=text, logger=logger, pin=pin)

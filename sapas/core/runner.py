@@ -380,15 +380,18 @@ class Runner():
             parser = PromptParser(add_help=False)
             parser.add_argument('--show', type=str, default=None)
             parser.add_argument('--text', type=str, default=None)
+            parser.add_argument('--pin', type=str, default=None)
 
             image_name = None
             text_content = None
+            pin_code = None
 
             try:
                 tokens = shlex.split(arg_str)
                 parsed_args, remaining = parser.parse_known_args(tokens)
                 image_name = parsed_args.show
                 text_content = parsed_args.text
+                pin_code = parsed_args.pin
 
                 # Handle positional/legacy fallback (e.g. prompt plug-in-USB-disk.png "text")
                 if not image_name and not text_content and remaining:
@@ -403,17 +406,19 @@ class Runner():
                 warn(f"Failed parsing prompt args '{arg_str}': {e}. Treating as text.", tag='RUNNER')
                 image_name = None
                 text_content = arg_str
+                pin_code = None
 
             # Resolve image path relative to the active project folder if specified
             image_path = None
             if image_name:
                 image_path = self.workspace_root / self.project_name / "prompt_pictures" / image_name
 
-            info(f"Operator Prompt triggered. Text: '{text_content or ''}', Image: '{image_name or ''}'", tag='RUNNER')
+            lock_note = ", PIN Locked: True" if pin_code else ""
+            info(f"Operator Prompt triggered. Text: '{text_content or ''}', Image: '{image_name or ''}'{lock_note}", tag='RUNNER')
             
             p_start = time.time()
             # Display the prompt (this will block until closed)
-            show_operator_prompt(image_path=image_path, text_content=text_content, logger=self.logger)
+            show_operator_prompt(image_path=image_path, text_content=text_content, logger=self.logger, pin=pin_code)
             p_duration = time.time() - p_start
             self._record_step_timing(block, "prompt", f"prompt {arg_str}", "PASS", p_duration)
 

@@ -6,7 +6,7 @@ from sapas.core.base_item import BaseItem
 from sapas.modules.message import Message
 from sapas.modules.log import info, warn, error
 from sapas.runtime.runtime import ctx
-from sapas.core.builtins import sleep, ping
+from sapas.core.builtins import sleep, ping, prompt
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:

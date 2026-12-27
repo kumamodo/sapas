@@ -61,7 +61,7 @@ end
 - `verify`: Immediately interrupts and jumps to `on_fail` upon failure.
 - `action`: Executes a task but does not force a result check.
 - `delay`: Built-in delay function, pauses execution for a specified number of seconds.
-- `prompt`: Built-in operator prompt dialog. Supports popping up a flat, dark-themed window to display images (`--show`) and custom instructions (`--text`). Operators can press Space or Enter for quick confirmation. Falls back to terminal input mode automatically in headless environments.
+- `prompt`: Built-in operator prompt dialog. Supports popping up a flat, dark-themed window to display images (`--show`), custom instructions (`--text`), and optional PIN lock (`--pin <code >`) to prevent accidental dismissal (disables Space/close/`Alt+F4` and requires entering the PIN to continue — ideal for holding a failed DUT on the fixture for RD inspection). Falls back to terminal input mode automatically in headless environments. Also callable directly from user scripts via `sapas.prompt(text=..., show=..., pin=...)`.
 - `if / else / end_if`: Supports branch judgment based on variables in the `ExecutionContext` (supports `if ... else ... end_if` two-way branching, up to 2 levels of nesting; `elif` is not supported to keep Flow syntax concise).
 
 ## 3. ResultManager

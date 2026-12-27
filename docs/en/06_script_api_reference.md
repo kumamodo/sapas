@@ -291,6 +291,28 @@ class PingDemo(sapas.ActionItem):
             sapas.error("DUT reboot timeout!")
 ```
 
+### Built-in Operator Prompt (`sapas.prompt`)
+
+In addition to using `prompt` in `.flow` files, scripts can display the dark-themed operator dialog directly when conditional manual intervention or RD failure inspection is needed:
+
+- **`sapas.prompt(text=None, show=None, pin=None)`**:
+  - `text`: Instruction text displayed to the operator.
+  - `show`: Image filename under `<project>/prompt_pictures/` (or a direct image file path).
+  - `pin`: Optional unlock PIN string. When set, the dialog switches to alert-locked styling, hides the close button, blocks `Space`/`Alt+F4`, and requires entering the matching PIN before continuing.
+
+```python
+import sapas
+
+# Standard operator prompt
+sapas.prompt(text="Please insert the USB drive", show="usb_disk.png")
+
+# PIN-locked prompt to hold a failure state until RD arrives
+sapas.prompt(
+    text="TEST FAILED! Do not power off or open the fixture. Please call RD.",
+    pin=sapas.var.get("RD_UNLOCK_PIN", "RD2026"),
+)
+```
+
 ---
 
 ## 10. Custom Parameters and Access (@sapas.param and sapas.args)
