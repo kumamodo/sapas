@@ -74,6 +74,8 @@ After each test cycle completes, all artifacts are automatically archived under 
 
 ```text
 output/
+├── _SAPAS_DEBUG/                               # Default grouped folder for standalone script debugging (`sapas script.py`)
+├── _SAPAS_NOSN_{Timestamp}/                    # Temporary folder for Lazy SN runs before barcode is scanned
 ├── _post_run/                                  # Daily post_run audit logs (auto-keeps latest 3 days; created only when post_run is used)
 │   └── YYYYMMDD.log
 ├── sapas_local_{STATION}_{FIXTURE_ID}.db       # High-speed local SQLite station database (WAL mode)

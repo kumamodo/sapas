@@ -16,7 +16,7 @@ class ScanBarcode(TestItem):
     
     In Lazy SN mode (when test starts without an upfront SN), dynamically binds 
     the serial number to Sapas runtime via `sapas.var.set("SERIAL_NUMBER", sn)`,
-    which rebinds the test output directory from temporary (_TEMP_*) to output/<SN>/<timestamp>/
+    which rebinds the test output directory from temporary (_SAPAS_NOSN_*) to output/<SN>/<timestamp>/
     and updates the Sapas TUI dashboard in real time.
     """
 
@@ -48,7 +48,11 @@ class ScanBarcode(TestItem):
         timeout = getattr(sapas.args, "timeout", 3.0)
 
         existing_sn = str(sapas.var.get("SERIAL_NUMBER") or getattr(sapas.args, "serialNumber", "") or "").strip()
-        is_placeholder = not existing_sn or existing_sn.startswith("_TEMP_") or existing_sn in ("[SCANNING...]", "WAITING_SN")
+        is_placeholder = (
+            not existing_sn
+            or existing_sn.startswith(("_SAPAS_NOSN_", "_TEMP_"))
+            or existing_sn in ("_SAPAS_DEBUG", "[SCANNING...]", "WAITING_SN")
+        )
 
         scanned_sn = ""
 
@@ -74,7 +78,7 @@ class ScanBarcode(TestItem):
 
         # 3. Serial Number Binding
         # In Lazy SN mode, calling sapas.var.set('SERIAL_NUMBER', ...) rebinds the Sapas Runner
-        # logging directory from _TEMP_* to output/<SN>/<timestamp>/ and refreshes TUI.
+        # logging directory from _SAPAS_NOSN_* to output/<SN>/<timestamp>/ and refreshes TUI.
         if is_placeholder:
             sapas.var.set("SERIAL_NUMBER", scanned_sn)
             sapas.info(f"[LAZY-SN] Successfully bound active serial number: {scanned_sn}")

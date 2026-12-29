@@ -74,6 +74,8 @@ end
 
 ```text
 output/
+├── _SAPAS_DEBUG/                               # 單支腳本除錯預設集中目錄 (`sapas script.py`)
+├── _SAPAS_NOSN_{Timestamp}/                    # Lazy SN 尚未掃描到真實序號前的暫存目錄
 ├── _post_run/                                  # 每日 post_run 稽核日誌 (自動保留最新 3 天；僅在有使用 post_run 時建立)
 │   └── YYYYMMDD.log
 ├── sapas_local_{STATION}_{FIXTURE_ID}.db       # 本機 SQLite 站點高速資料庫 (WAL 模式)

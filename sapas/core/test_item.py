@@ -270,8 +270,8 @@ class TestItem(BaseItem, ABC):
         current_sn = ctx.get('SERIAL_NUMBER')
         if current_sn and hasattr(self, 'args') and hasattr(self.args, 'serialNumber'):
             orig_sn = str(self.args.serialNumber).strip()
-            is_orig_temp = not orig_sn or orig_sn.startswith("_TEMP_") or orig_sn in ("[SCANNING...]", "WAITING_SN")
-            is_new_valid = current_sn and not str(current_sn).startswith("_TEMP_") and current_sn not in ("[SCANNING...]", "WAITING_SN")
+            is_orig_temp = not orig_sn or orig_sn.startswith(("_SAPAS_NOSN_", "_TEMP_")) or orig_sn in ("[SCANNING...]", "WAITING_SN")
+            is_new_valid = current_sn and not str(current_sn).startswith(("_SAPAS_NOSN_", "_TEMP_")) and current_sn not in ("[SCANNING...]", "WAITING_SN")
             if is_orig_temp and is_new_valid and current_sn != orig_sn:
                 self.args.serialNumber = current_sn
                 workspace_root = ctx.get('WORKSPACE_ROOT')

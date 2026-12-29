@@ -664,7 +664,7 @@ class Runner():
         self.timeStamp = args.timeStamp
         if is_placeholder:
             self.is_lazy_sn = True
-            self.serialNumber = f"_TEMP_{self.timeStamp}"
+            self.serialNumber = f"_SAPAS_NOSN_{self.timeStamp}"
             self.ctx.set('_SERIAL_NUMBER_LOCKED', False)
         else:
             self.is_lazy_sn = False

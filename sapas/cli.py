@@ -695,7 +695,7 @@ def main():
     parser.add_argument("--project", help="Specify the project name.")
     parser.add_argument("--station", help="Specify the test station name.")
     parser.add_argument("--test_flow", help="Specify the test flow name.")
-    parser.add_argument('--serialNumber', default='sapas999999999', help='Serial number')
+    parser.add_argument('--serialNumber', default='_SAPAS_DEBUG', help='Serial number')
     parser.add_argument('--timeStamp', default=datetime.now().strftime('%Y%m%d_%H%M%S'))
     args, remaining_args = parser.parse_known_args()
 

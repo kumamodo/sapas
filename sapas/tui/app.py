@@ -159,7 +159,7 @@ class SapasDashboard(App[None]):
         except Exception:
             pass
         self.update_info_display()
-        if not clean_sn.startswith("_TEMP_"):
+        if not clean_sn.startswith(("_SAPAS_NOSN_", "_TEMP_")):
             self.write_terminal_log(f"[LAZY-SN] Serial Number updated: {clean_sn}", "bold cyan")
             self.is_lazy_sn = False
 
