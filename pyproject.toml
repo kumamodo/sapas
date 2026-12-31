@@ -4,10 +4,35 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sapas"
-version = "0.1.0"
+version = "1.0.0"
 description = "Sapas: A unified automation platform bridging RD verification and Factory Production testing."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
 authors = [
-    { name="Kumamodo", email="sapas0824@gmail.com" }
+    { name = "Kumamodo", email = "sapas0824@gmail.com" }
+]
+keywords = [
+    "ate",
+    "hardware-testing",
+    "test-automation",
+    "manufacturing",
+    "factory-testing",
+    "tui",
+    "textual",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Manufacturing",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Testing",
 ]
 dependencies = [
     "PyYAML",
@@ -17,6 +42,12 @@ dependencies = [
     "pyserial",
     "Pillow"
 ]
+
+[project.urls]
+Homepage = "https://github.com/kumamodo/sapas"
+Repository = "https://github.com/kumamodo/sapas"
+Documentation = "https://github.com/kumamodo/sapas/tree/main/docs"
+Issues = "https://github.com/kumamodo/sapas/issues"
 
 [project.scripts]
 sapas = "sapas.cli:main"

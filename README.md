@@ -14,12 +14,12 @@ A unified hardware test automation platform for the entire product lifecycle —
 ### 🎉 100% Free & Open Source 
 **sapas** is completely free and open-source under the MIT license! You can freely clone it, modify it, and use it in your personal projects or commercial factory production lines without any cost.
 
-![Sapas Interactive TUI Dashboard](./docs/images/tui_screenshot.png)
+![Sapas Interactive TUI Dashboard](https://raw.githubusercontent.com/kumamodo/sapas/main/docs/images/tui_screenshot.png)
 
 ### 📊 100% Offline Station Quality Dashboard (`sapas summary`)
 Zero external servers required — Sapas records every run into a local SQLite database and generates an interactive single-file HTML analytics dashboard (Yield Trends, Top Failures Pareto, Retest & False-Fail Analysis, and Item SPC).
 
-![Sapas Station Quality Dashboard](./docs/images/summary_dashboard.png)
+![Sapas Station Quality Dashboard](https://raw.githubusercontent.com/kumamodo/sapas/main/docs/images/summary_dashboard.png)
 
 ## The Problem It Solves: The Lifecycle Fragmentation
 
